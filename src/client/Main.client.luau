@@ -7,6 +7,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local Controllers = script.Parent.Controllers
 
+require(Controllers.GameFont).Start()
 require(Controllers.CashHud).Start()
 require(Controllers.ContextActions).Start()
 require(Controllers.Notifications).Start()

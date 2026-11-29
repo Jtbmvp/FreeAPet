@@ -84,7 +84,7 @@ function Shop.Mount(container: Frame, api: any)
 	input.Text = ""
 	input.ClearTextOnFocus = false
 	input.TextSize = 18
-	input.Font = Enum.Font.FredokaOne
+	input.Font = Enum.Font.Arcade
 	input.TextColor3 = Color3.new(1, 1, 1)
 	input.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
 	input.Size = UDim2.new(1, 0, 0, 52)

@@ -99,23 +99,50 @@ local function incomeLabel(record: AnimalRecord)
 	if old then
 		old:Destroy()
 	end
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "IncomeLabel"
-	gui.Size = UDim2.fromOffset(160, 44)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y / 2 + 1.5, 0)
-	gui.MaxDistance = 60
-	local label = Instance.new("TextLabel")
-	label.Name = "Text"
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
-	label.TextColor3 = Color3.fromRGB(255, 230, 90)
-	label.TextStrokeTransparency = 0.2
+	local species = Config.Species[record.speciesId]
+	local rarity = Config.Rarities[species.rarity]
+	local mutation = record.mutations and record.mutations[1]
 	local value =
 		AnimalMath.ValuePerSecond(record.speciesId, record.size, record.level, record.legacyIncomeFloor)
-	label.Text = `{Config.Species[record.speciesId].displayName}\n+{Format.Short(value)}/s`
-	label.Parent, gui.Parent = gui, root
+	-- Three lines: rarity (+ mutation), name, income. Sized in studs so it scales with distance.
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "IncomeLabel"
+	gui.Size = UDim2.fromScale(7, 2.6)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y / 2 + 1.6, 0)
+	gui.MaxDistance = 80
+	gui.LightInfluence = 0
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	list.Padding = UDim.new(0.04, 0)
+	list.Parent = gui
+	local function line(name: string, order: number, height: number, text: string, color: Color3)
+		local l = Instance.new("TextLabel")
+		l.Name = name
+		l.LayoutOrder = order
+		l.Size = UDim2.fromScale(1, height)
+		l.BackgroundTransparency = 1
+		l.TextScaled = true
+		l.RichText = true
+		l.FontFace = Font.fromEnum(Enum.Font.Arcade)
+		l.Text = text
+		l.TextColor3 = color
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 2.5
+		stroke.LineJoinMode = Enum.LineJoinMode.Miter
+		stroke.Color = Color3.new(0, 0, 0)
+		stroke.Parent = l
+		l.Parent = gui
+	end
+	local top = rarity and rarity.id or ""
+	if mutation then
+		top ..= `  <font color="#E6ECF5">✨{mutation}</font>`
+	end
+	line("Rarity", 1, 0.26, top, rarity and rarity.color or Color3.new(1, 1, 1))
+	line("Name", 2, 0.36, species.displayName, Color3.new(1, 1, 1))
+	line("Income", 3, 0.28, `${Format.Short(value)}/s`, Color3.fromRGB(90, 255, 90))
+	gui.Parent = root
 end
 
 local function placeInSlot(player: Player, record: AnimalRecord, pad: BasePart)

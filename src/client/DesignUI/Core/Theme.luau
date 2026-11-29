@@ -38,14 +38,13 @@ Theme.Rarity = {
 }
 
 Theme.Fonts = {
-	-- Measured from the source HTML: Montserrat 900 for titles/buttons, Fredoka 700 for numbers.
-	-- Roblox cannot import fonts and has no Fredoka family, so numbers use Fredoka One.
-	Title = Font.fromName("Montserrat", Enum.FontWeight.Heavy),
-	Num = Font.fromName("FredokaOne"),
-	Bold = Font.fromName("Montserrat", Enum.FontWeight.Bold),
-	Medium = Font.fromName("Montserrat", Enum.FontWeight.Medium),
-	Body = Font.fromName("Montserrat", Enum.FontWeight.SemiBold),
-	Label = Font.fromName("Montserrat", Enum.FontWeight.Heavy),
+	-- Whole game uses the chunky pixel/arcade face (reference 2026-11-29).
+	Title = Font.fromEnum(Enum.Font.Arcade),
+	Num = Font.fromEnum(Enum.Font.Arcade),
+	Bold = Font.fromEnum(Enum.Font.Arcade),
+	Medium = Font.fromEnum(Enum.Font.Arcade),
+	Body = Font.fromEnum(Enum.Font.Arcade),
+	Label = Font.fromEnum(Enum.Font.Arcade),
 }
 
 -- Tempos (segundos) do design

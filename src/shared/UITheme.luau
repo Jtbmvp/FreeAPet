@@ -16,7 +16,7 @@ local Sfx = require(ReplicatedStorage.Shared.Sfx)
 
 local UITheme = {}
 
-UITheme.font = Enum.Font.FredokaOne
+UITheme.font = Enum.Font.Arcade
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
