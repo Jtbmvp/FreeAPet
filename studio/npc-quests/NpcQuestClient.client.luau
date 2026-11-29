@@ -1,5 +1,5 @@
 --!nonstrict
--- NpcQuestClient (MIDAS, 2026-11-29): dialogue card, quest tracker, reward card,
+-- NpcQuestClient (MIDAS, 2026-11-29): dialogue card, quest tracker, reward card (Cash + Capsules),
 -- NPC "!"/"?" markers and per-player quest items. Only asks the server
 -- (NpcQuests.Remotes.Action); the server decides everything.
 -- Style follows the game HUD (DesignUI Theme: dark outlined panels, Montserrat
@@ -14,7 +14,6 @@ local Workspace = game:GetService("Workspace")
 local player = Players.LocalPlayer
 local Folder = ReplicatedStorage:WaitForChild("NpcQuests")
 local QuestData = require(Folder:WaitForChild("QuestData"))
-QuestData.Register() -- the HUD, index and battle screens read Config.Species
 
 local Remotes = Folder:WaitForChild("Remotes")
 local DialogRemote = Remotes:WaitForChild("Dialog") :: RemoteEvent
@@ -270,8 +269,8 @@ local function renderPage()
 	if current.stage == "active" or current.stage == "ready" then
 		progressText.Text = `{current.label}: {math.min(current.progress, current.goal)}/{current.goal}`
 	elseif current.stage == "offer" and last then
-		local pet = QuestData.Pets[current.petId]
-		progressText.Text = `Reward: {pet and pet.displayName or "?"} (exclusive pet)`
+		local rewardText = current.rewardText or "Cash + Pet Capsules"
+		progressText.Text = `Reward: {rewardText}`
 	else
 		progressText.Text = ""
 	end
@@ -339,51 +338,45 @@ rewardHeader.BackgroundColor3 = C.White
 rewardHeader.Parent = reward
 corner(rewardHeader, 14)
 gradient(rewardHeader, GRAD.Gold)
-local rewardTitle = label(rewardHeader, "NEW EXCLUSIVE PET!", FONT_TITLE, 14)
+local rewardTitle = label(rewardHeader, "QUEST REWARD!", FONT_TITLE, 14)
 rewardTitle.Size = UDim2.fromScale(1, 1)
 rewardTitle.TextXAlignment = Enum.TextXAlignment.Center
-local viewport = Instance.new("ViewportFrame")
-viewport.BackgroundTransparency = 1
-viewport.Position = UDim2.fromOffset(15, 34)
-viewport.Size = UDim2.new(1, -30, 0, 104)
-viewport.Ambient = Color3.fromRGB(170, 170, 180)
-viewport.LightColor = Color3.new(1, 1, 1)
-viewport.LightDirection = Vector3.new(-1, -1.5, -1)
-viewport.Parent = reward
+-- Cash and Pet Capsule icons (Shared.Config.HudImages, same art as the HUD).
+local okImages, HudImages = pcall(require, ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("HudImages"))
+local function prizeSlot(x: number, key: string, color: Color3): TextLabel
+	local icon = Instance.new("ImageLabel")
+	icon.BackgroundTransparency = 1
+	icon.Position = UDim2.fromOffset(x, 38)
+	icon.Size = UDim2.fromOffset(62, 62)
+	icon.ScaleType = Enum.ScaleType.Fit
+	icon.Image = if okImages and type(HudImages) == "table" then HudImages[key] or "" else ""
+	icon.Parent = reward
+	local amount = label(reward, "", FONT_NUM, 18, color)
+	amount.Position = UDim2.fromOffset(x - 14, 100)
+	amount.Size = UDim2.fromOffset(90, 22)
+	amount.TextXAlignment = Enum.TextXAlignment.Center
+	return amount
+end
+local cashAmount = prizeSlot(36, "cash", C.Ok)
+local capsuleAmount = prizeSlot(132, "capsule", C.White)
 local rewardName = label(reward, "", FONT_TITLE, 16, C.Gold)
-rewardName.Position = UDim2.fromOffset(0, 138)
-rewardName.Size = UDim2.new(1, 0, 0, 20)
+rewardName.Position = UDim2.fromOffset(0, 128)
+rewardName.Size = UDim2.new(1, 0, 0, 24)
 rewardName.TextXAlignment = Enum.TextXAlignment.Center
 local rewardLine = label(reward, "", FONT_BODY, 10, C.Muted)
-rewardLine.Position = UDim2.fromOffset(12, 156)
+rewardLine.Position = UDim2.fromOffset(12, 152)
 rewardLine.Size = UDim2.new(1, -24, 0, 22)
 rewardLine.TextWrapped = true
 rewardLine.TextXAlignment = Enum.TextXAlignment.Center
 local rewardOk = button(reward, "Awesome!", GRAD.Green, 110)
 rewardOk.AnchorPoint = Vector2.new(0.5, 1)
 rewardOk.Position = UDim2.new(0.5, 0, 1, -8)
-local spinning: Model? = nil
 
 local function showReward(message: any)
-	viewport:ClearAllChildren()
-	spinning = nil
-	local art = ReplicatedStorage:FindFirstChild("Assets")
-		and ReplicatedStorage.Assets:FindFirstChild("Animals")
-		and ReplicatedStorage.Assets.Animals:FindFirstChild(message.petId)
-	if art then
-		local model = art:Clone()
-		model:PivotTo(CFrame.new())
-		model.Parent = viewport
-		local _, size = model:GetBoundingBox()
-		local camera = Instance.new("Camera")
-		local distance = math.max(size.X, size.Y, size.Z) * 1.6 + 1
-		camera.CFrame = CFrame.lookAt(Vector3.new(0, size.Y * 0.25, -distance), Vector3.new(0, 0, 0))
-		camera.FieldOfView = 40
-		camera.Parent = viewport
-		viewport.CurrentCamera = camera
-		spinning = model
-	end
-	rewardName.Text = message.petName
+	local cash, capsules = tonumber(message.cash) or 0, tonumber(message.capsules) or 0
+	cashAmount.Text = `${cash}`
+	capsuleAmount.Text = `x{capsules}`
+	rewardName.Text = QuestData.DescribeReward({ cash = cash, capsules = capsules })
 	rewardLine.Text = `"{message.text}"  {message.name}`
 	reward.Visible = true
 	rewardScale.Scale = 0.6
@@ -391,14 +384,13 @@ local function showReward(message: any)
 end
 rewardOk.Activated:Connect(function()
 	reward.Visible = false
-	spinning = nil
 end)
 
 ---------------------------------------------------------------- Tracker
 local tracker = Instance.new("Frame")
 tracker.Name = "Tracker"
 tracker.AnchorPoint = Vector2.new(1, 0)
-tracker.Position = UDim2.new(1, -10, 0, 96)
+tracker.Position = UDim2.new(1, -28, 0, 96) -- clear of the Settings/Daily/Spin/Leaderboard column
 tracker.Size = UDim2.fromOffset(150, 0)
 tracker.AutomaticSize = Enum.AutomaticSize.Y
 tracker.BackgroundColor3 = C.Dark
@@ -598,9 +590,6 @@ end)
 -- Gentle spin and bob for visible crystals / scarabs near the player.
 RunService.Heartbeat:Connect(function()
 	local t = os.clock()
-	if spinning and spinning.Parent then
-		spinning:PivotTo(CFrame.Angles(0, t * 0.9, 0))
-	end
 	local character = player.Character
 	local hrp = character and character:FindFirstChild("HumanoidRootPart")
 	if not hrp then

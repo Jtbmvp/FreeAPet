@@ -2,7 +2,7 @@
 -- DailyRewards.RewardData (MIDAS, 2026-11-29): 7-day streak calendar and the
 -- lucky wheel. Shared by DailyRewardServer (decides) and DailyRewardClient (shows).
 -- Currencies the game has: Cash (data.cash) and Pet Capsules (data.capsules);
--- pets are given through the normal pet system (wild species of that rarity).
+-- no pets are given by these systems (pet prizes removed on 2026-11-29).
 local RewardData = {}
 
 RewardData.DAY_SECONDS = 24 * 60 * 60
@@ -13,7 +13,6 @@ export type Prize = {
 	cash: number?,
 	capsules: number?,
 	spins: number?, -- extra lucky wheel spins
-	pet: string?, -- rarity of a random wild species ("Common" | "Uncommon" | "Rare")
 }
 
 -- Streak calendar. Claim once per 24 h; missing a whole day (48 h since the
@@ -25,7 +24,7 @@ RewardData.Days = {
 	{ capsules = 2, spins = 1 },
 	{ cash = 500 },
 	{ capsules = 3, spins = 1 },
-	{ pet = "Rare", cash = 1000 },
+	{ cash = 1500, capsules = 5 },
 } :: { Prize }
 
 export type Segment = {
@@ -36,18 +35,19 @@ export type Segment = {
 	color: Color3,
 	weight: number, -- relative odds (they add up to 100, so weight = %)
 	prize: Prize,
+	big: boolean?, -- jackpot segment: bigger win sound and colour
 }
 
 -- Clockwise from the top, 45 degrees each. icon = key in Shared.Config.HudImages.
 RewardData.Wheel = {
-	{ id = "cash50", label = "$50", name = "$50 Cash", icon = "cash", color = Color3.fromHex("62D650"), weight = 25, prize = { cash = 50 } },
+	{ id = "cash50", label = "$50", name = "$50 Cash", icon = "cash", color = Color3.fromHex("62D650"), weight = 22, prize = { cash = 50 } },
 	{ id = "capsule1", label = "x1", name = "1 Capsule", icon = "capsule", color = Color3.fromHex("3A9CF5"), weight = 18, prize = { capsules = 1 } },
-	{ id = "cash150", label = "$150", name = "$150 Cash", icon = "cash", color = Color3.fromHex("FFD23C"), weight = 20, prize = { cash = 150 } },
-	{ id = "petCommon", label = "Common", name = "Common Pet", icon = "pets", color = Color3.fromHex("22D0DC"), weight = 10, prize = { pet = "Common" } },
-	{ id = "cash400", label = "$400", name = "$400 Cash", icon = "cash", color = Color3.fromHex("FF8A3C"), weight = 10, prize = { cash = 400 } },
+	{ id = "cash150", label = "$150", name = "$150 Cash", icon = "cash", color = Color3.fromHex("FFD23C"), weight = 18, prize = { cash = 150 } },
+	{ id = "capsule2", label = "x2", name = "2 Capsules", icon = "capsule", color = Color3.fromHex("22D0DC"), weight = 12, prize = { capsules = 2 } },
+	{ id = "cash400", label = "$400", name = "$400 Cash", icon = "cash", color = Color3.fromHex("FF8A3C"), weight = 12, prize = { cash = 400 } },
 	{ id = "capsule3", label = "x3", name = "3 Capsules", icon = "capsule", color = Color3.fromHex("F06CBA"), weight = 8, prize = { capsules = 3 } },
-	{ id = "petUncommon", label = "Uncommon", name = "Uncommon Pet", icon = "pets", color = Color3.fromHex("A06CF0"), weight = 6, prize = { pet = "Uncommon" } },
-	{ id = "petRare", label = "RARE", name = "Rare Pet", icon = "star", color = Color3.fromHex("F0625C"), weight = 3, prize = { pet = "Rare" } },
+	{ id = "cash750", label = "$750", name = "$750 Cash", icon = "cash", color = Color3.fromHex("A06CF0"), weight = 7, prize = { cash = 750 } },
+	{ id = "capsule5", label = "x5", name = "5 Capsules", icon = "capsule", color = Color3.fromHex("F0625C"), weight = 3, prize = { capsules = 5 }, big = true },
 } :: { Segment }
 
 function RewardData.TotalWeight(): number
@@ -58,12 +58,9 @@ function RewardData.TotalWeight(): number
 	return total
 end
 
--- Short text for a prize, e.g. "$250", "2 Capsules + 1 Spin", "Rare Pet + $1000".
+-- Short text for a prize, e.g. "$250", "2 Capsules + 1 Spin", "$1500 + 5 Capsules".
 function RewardData.Describe(prize: Prize): string
 	local parts = {}
-	if prize.pet then
-		table.insert(parts, `{prize.pet} Pet`)
-	end
 	if prize.cash then
 		table.insert(parts, `${prize.cash}`)
 	end
@@ -77,12 +74,7 @@ function RewardData.Describe(prize: Prize): string
 end
 
 function RewardData.Icon(prize: Prize): string -- HudImages key
-	if prize.pet then
-		return if prize.pet == "Rare" then "star" else "pets"
-	elseif prize.capsules then
-		return "capsule"
-	end
-	return "cash"
+	return if prize.capsules and not prize.cash then "capsule" else "cash"
 end
 
 return RewardData

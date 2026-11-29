@@ -1,27 +1,24 @@
 --!nonstrict
 -- NpcQuestServer (MIDAS, 2026-11-29): the four interior NPCs (igloo, castle,
--- cabin, pyramid). Talk -> dialogue -> short quest -> exclusive pet, once.
+-- cabin, pyramid). Talk -> dialogue -> short quest -> Cash + Pet Capsules, once.
 -- Server-authoritative: the client only asks; every step is checked here.
 -- Reuses the game's own services (PlayerDataService/ProfileStore save,
--- AnimalService + HomeService to give the pet, NotifyService toasts) and
+-- PlayerStateService.AddCash + data.capsules for the reward, NotifyService toasts) and
 -- never touches the DataStore itself. Quest state: data.npcQuests[npcId] =
---   { state = "active" | "done", progress = n, found = { ["1"] = true }, petUid = id }
+--   { state = "active" | "done", progress = n, found = { ["1"] = true }, claimedAt = unix }
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local HttpService = game:GetService("HttpService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local Folder = ReplicatedStorage:WaitForChild("NpcQuests")
 local QuestData = require(Folder:WaitForChild("QuestData"))
-QuestData.Register() -- exclusive species, before any profile is prepared
 
 local Services = ServerScriptService:WaitForChild("Server"):WaitForChild("Services")
 local Config = require(ReplicatedStorage.Shared.Config)
-local BattleMath = require(ReplicatedStorage.Shared.BattleMath)
 local PlayerData = require(Services.PlayerDataService)
 local AnimalService = require(Services.AnimalService)
-local HomeService = require(Services.HomeService)
+local PlayerState = require(Services.PlayerStateService)
 local ProgressionService = require(Services.ProgressionService)
 local NotifyService = require(Services.NotifyService)
 local Guard = require(Services.PlayerMutationGuard)
@@ -32,7 +29,6 @@ local ActionRemote = Remotes:WaitForChild("Action") :: RemoteEvent -- client -> 
 local StateRemote = Remotes:WaitForChild("State") :: RemoteEvent -- server -> client
 
 local IDLE_ANIMATION = "rbxassetid://507766388" -- Roblox R15 idle
-local GUARD_OWNER = "npcQuest"
 
 type Session = { npcId: string, stage: string, at: number }
 local sessions: { [Player]: Session } = {}
@@ -151,62 +147,26 @@ local function openDialog(player: Player, npcId: string)
 		name = npc.name,
 		title = npc.title,
 		pages = pages,
-		petId = npc.petId,
+		rewardText = QuestData.DescribeReward(npc.reward),
 		progress = if quests[npcId] then quests[npcId].progress or 0 else 0,
 		goal = npc.quest.goal,
 		label = npc.quest.label,
 	})
 end
 
-local function grantPet(player: Player, npc: any, entry: any): boolean
+-- Cash + Pet Capsules, once. The quest marker goes into the same profile
+-- snapshot as the reward, then the profile is saved straight away.
+local function grantReward(player: Player, npc: any, entry: any): boolean
 	local data = PlayerData.Get(player) :: any
-	if not data or Guard.IsBusy(player) or not Guard.Acquire(player, GUARD_OWNER) then
+	if not data or Guard.IsBusy(player) then
 		return false
 	end
-	local speciesId = npc.petId
-	local uid = HttpService:GenerateGUID(false)
-	local saved = {
-		speciesId = speciesId,
-		size = 1,
-		slot = 0,
-		location = "Inventory",
-		level = 1,
-		xp = 0,
-		hp = BattleMath.Stats(speciesId, 1).hp,
-		origin = {
-			ownerUserId = player.UserId,
-			ownerName = player.DisplayName,
-			capturedAt = os.time(),
-			place = npc.origin,
-		},
-	}
-	local record = AnimalService.Restore(uid, saved :: any, player.UserId)
-	if not record then
-		Guard.Release(player, GUARD_OWNER)
-		warn(`[NpcQuest] species {speciesId} is not registered`)
-		return false
-	end
-	-- Pet + quest marker go into the same profile snapshot. Receive writes the
-	-- save entry (free base pad, else inventory) and marks the Index.
-	entry.state, entry.petUid, entry.claimedAt = "done", uid, os.time()
+	local reward = npc.reward
+	entry.state, entry.claimedAt = "done", os.time()
 	entry.found = nil
-	HomeService.Receive(player, record)
-	if not data.animals[uid] then
-		data.animals[uid] = saved
-	end
-	local confirming = PlayerData.SaveConfirmed(player, function(snapshot: any)
-		local q = snapshot[QuestData.SAVE_KEY]
-		return type(q) == "table" and q[npc.id] ~= nil and q[npc.id].state == "done"
-	end, function()
-		Guard.Release(player, GUARD_OWNER)
-	end)
-	if not confirming then
-		Guard.Release(player, GUARD_OWNER)
-	else
-		task.delay(65, function() -- SaveConfirmed gives up after 60 s; never keep the lock
-			Guard.Release(player, GUARD_OWNER)
-		end)
-	end
+	PlayerState.AddCash(player, reward.cash)
+	data.capsules = math.clamp((data.capsules or 0) + reward.capsules, 0, 2147483647)
+	PlayerData.SaveNow(player)
 	return true
 end
 
@@ -243,19 +203,18 @@ local function onAction(player: Player, npcId: unknown, action: unknown)
 		notify(player, `New quest from {npc.name}: {npc.quest.label} 0/{npc.quest.goal}`)
 		pushState(player)
 	elseif action == "claim" and stage == "ready" then
-		if grantPet(player, npc, entry) then
+		if grantReward(player, npc, entry) then
 			sessions[player] = nil
-			local pet = QuestData.Pets[npc.petId]
 			DialogRemote:FireClient(player, {
 				kind = "reward",
 				npcId = npcId,
 				name = npc.name,
 				title = npc.title,
 				text = npc.lines.reward,
-				petId = npc.petId,
-				petName = pet.displayName,
+				cash = npc.reward.cash,
+				capsules = npc.reward.capsules,
 			})
-			notify(player, `You got an exclusive pet: {pet.displayName}!`, "success")
+			notify(player, `Quest reward from {npc.name}: {QuestData.DescribeReward(npc.reward)}!`, "success")
 			pushState(player)
 		else
 			DialogRemote:FireClient(player, { kind = "busy", npcId = npcId })

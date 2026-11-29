@@ -245,11 +245,24 @@ function HUD.new(stage)
 end
 
 function HUD:_buildLeaderboard(g)
-	-- Collapsed tab: right:0 top:80 60x62
-	local tab = Html.box(g, { name = "LbTab", x = 1860, y = 80, w = 60, h = 62, bg = "28282a", alpha = 0.9, r = 10, b = 4, bc = INK2, visible = false, clip = true })
-	Html.icon(tab, "trophy", { x = 3, y = 4, w = 54, h = 54 })
-	Html.shine(tab, 26, 4.2, 0.5, 0.4, 86)
-	local tabHit = Html.make("TextButton", tab, { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(-30, -30), Size = UDim2.new(1, 30, 1, 60), ZIndex = 5 })
+	-- Toggle: a small 64x64 trophy button in the column under the Settings gear
+	-- (Settings, Daily, Spin, Leaderboard). Daily and Spin come from DailyRewardClient
+	-- (slots 1 and 2, 64 + 14 gap); this is slot 3, same plate style, follows the gear.
+	local SLOT_Y = 3 * (64 + 14)
+	local toggle = Html.plate(g, {
+		name = "LbTab", x = 1840, y = 12 + SLOT_Y, w = 64, h = 64, grad = G.Orange, stud = false, b = 4, r = 9, sh = 3, hi = 3, lo = 4,
+		gloss = false, shine = false, press = 3, pressScale = 0.92, hitX = 28, hitY = 6,
+	})
+	toggle.Root.ZIndex = 4
+	Html.icon(toggle.Content, "trophy", { x = -2, y = -4, w = 68, h = 68 })
+	local gear = self._settingsBtn.Root
+	local function follow()
+		toggle.Root.Position = gear.Position + UDim2.fromOffset(0, SLOT_Y)
+		toggle.Root.Visible = gear.Visible
+	end
+	gear:GetPropertyChangedSignal("Position"):Connect(follow)
+	gear:GetPropertyChangedSignal("Visible"):Connect(follow)
+	follow()
 	-- Open panel: right:16 top:80 420px wide
 	local panel = Html.make("Frame", g, { Name = "Leaderboard", Position = UDim2.fromOffset(1484, 80), Size = UDim2.fromOffset(420, 306), ZIndex = 8 })
 	self._lbPanel = panel
@@ -276,22 +289,17 @@ function HUD:_buildLeaderboard(g)
 	local over, overY, pinned = 0, 0, false
 	local open = true
 	local function apply(animated)
-		-- right:16 on the phone; on the wall everywhere else. It steps left of the column of
-		-- small Daily / Spin buttons that sits under the gear (DailyRewardClient, 64 + 12 gap).
+		-- right:16 on the phone; on the wall everywhere else. Opens to the left of the
+		-- column of small buttons under the gear (Settings / Daily / Spin / Leaderboard).
 		local openX = (if pinned then 1484 + over + 16 - Layout.EDGE else 1484) - 76
 		local y = if pinned then 80 - overY - (12 - Layout.EDGE) else 80
 		local panelX = open and openX or (1920 + over + 24)
-		local tabX = open and (1920 + over) or (openX + 420 - 60)
 		if animated then
 			panel.Visible = true
-			tab.Visible = true
 			Motion.tween(panel, Theme.T.Leaderboard, { Position = UDim2.fromOffset(panelX, y) }, "Back")
-			Motion.tween(tab, 0.3, { Position = UDim2.fromOffset(tabX, y) }, "Back")
 		else
 			panel.Position = UDim2.fromOffset(panelX, y)
-			tab.Position = UDim2.fromOffset(tabX, y)
 			panel.Visible = open
-			tab.Visible = not open
 		end
 	end
 	local function setOpen(v)
@@ -306,8 +314,8 @@ function HUD:_buildLeaderboard(g)
 		over, overY, pinned = x, y, isPinned
 		apply(false)
 	end
-	tabHit.Activated:Connect(function()
-		setOpen(true)
+	toggle.Activated:Connect(function()
+		setOpen(not open)
 	end)
 	head.Activated:Connect(function()
 		setOpen(false)

@@ -5,11 +5,10 @@
 -- Saves in the game's own profile (PlayerDataService / ProfileStore):
 --   data.dailyReward = { day = 0..7, lastClaim = unix }
 --   data.luckyWheel  = { lastFree = unix, extra = n, total = n }
--- Prizes reuse PlayerStateService.AddCash, data.capsules and the normal pet
--- grant (AnimalService.Restore + HomeService.Receive).
+-- Prizes reuse PlayerStateService.AddCash and data.capsules (no pets since
+-- 2026-11-29: these systems can no longer grant a pet).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local HttpService = game:GetService("HttpService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Folder = ReplicatedStorage:WaitForChild("DailyRewards")
@@ -20,17 +19,12 @@ local RequestRemote = Remotes:WaitForChild("Request") :: RemoteEvent -- client -
 local ResultRemote = Remotes:WaitForChild("Result") :: RemoteEvent -- server -> client
 
 local Services = ServerScriptService:WaitForChild("Server"):WaitForChild("Services")
-local Config = require(ReplicatedStorage.Shared.Config)
-local BattleMath = require(ReplicatedStorage.Shared.BattleMath)
 local PlayerData = require(Services.PlayerDataService)
 local PlayerState = require(Services.PlayerStateService)
-local AnimalService = require(Services.AnimalService)
-local HomeService = require(Services.HomeService)
 local NotifyService = require(Services.NotifyService)
 local Guard = require(Services.PlayerMutationGuard)
 
 local DAY = RewardData.DAY_SECONDS
-local GUARD_OWNER = "dailyReward"
 local rng = Random.new()
 local lastRequest: { [Player]: { [string]: number } } = {}
 local now = os.time -- swapped by the Studio QA hook to simulate days passing
@@ -106,48 +100,8 @@ local function pushState(player: Player)
 	})
 end
 
-local function randomSpecies(rarity: string): string?
-	local pool = {}
-	for id, species in Config.Species do
-		-- Wild species only: starters and NPC-quest exclusives have no biome.
-		if species.rarity == rarity and species.biome and not species.starter and Config.Battle.species[id] then
-			table.insert(pool, id)
-		end
-	end
-	table.sort(pool)
-	return if #pool > 0 then pool[rng:NextInteger(1, #pool)] else nil
-end
-
--- Gives a pet like any other acquisition. Returns its species id.
-local function grantPet(player: Player, data: any, rarity: string, place: string): string?
-	local speciesId = randomSpecies(rarity)
-	if not speciesId then
-		return nil
-	end
-	local uid = HttpService:GenerateGUID(false)
-	local saved = {
-		speciesId = speciesId,
-		size = 1,
-		slot = 0,
-		location = "Inventory",
-		level = 1,
-		xp = 0,
-		hp = BattleMath.Stats(speciesId, 1).hp,
-		origin = { ownerUserId = player.UserId, ownerName = player.DisplayName, capturedAt = os.time(), place = place },
-	}
-	local record = AnimalService.Restore(uid, saved :: any, player.UserId)
-	if not record then
-		return nil
-	end
-	HomeService.Receive(player, record) -- free base pad, else inventory; marks the Index
-	if not data.animals[uid] then
-		data.animals[uid] = saved
-	end
-	return speciesId
-end
-
--- Applies a prize. Returns a description of what was actually given.
-local function grant(player: Player, data: any, wheel: any, prize: any, place: string): any
+-- Applies a prize (Cash, Pet Capsules, extra spins; never pets). Returns what was given.
+local function grant(player: Player, data: any, wheel: any, prize: any): any
 	local given = {}
 	if prize.cash then
 		PlayerState.AddCash(player, prize.cash)
@@ -161,46 +115,11 @@ local function grant(player: Player, data: any, wheel: any, prize: any, place: s
 		wheel.extra = (wheel.extra or 0) + prize.spins
 		given.spins = prize.spins
 	end
-	if prize.pet then
-		local speciesId = grantPet(player, data, prize.pet, place)
-		if speciesId then
-			given.pet = prize.pet
-			given.speciesId = speciesId
-			given.petName = Config.Species[speciesId].displayName
-		else
-			-- No species of that rarity (content change): never give nothing.
-			PlayerState.AddCash(player, 500)
-			given.cash = (given.cash or 0) + 500
-		end
-	end
 	return given
 end
 
-local function saveSoon(player: Player, gotPet: boolean)
-	if gotPet and Guard.Acquire(player, GUARD_OWNER) then
-		local ok = PlayerData.SaveConfirmed(player, function()
-			return true
-		end, function()
-			Guard.Release(player, GUARD_OWNER)
-		end)
-		if not ok then
-			Guard.Release(player, GUARD_OWNER)
-		else
-			task.delay(65, function()
-				Guard.Release(player, GUARD_OWNER)
-			end)
-		end
-	else
-		PlayerData.SaveNow(player)
-	end
-end
-
 local function describe(given: any): string
-	local text = RewardData.Describe(given)
-	if given.petName then
-		text = text:gsub(`{given.pet} Pet`, `{given.petName} ({given.pet})`)
-	end
-	return text
+	return RewardData.Describe(given)
 end
 
 local function claim(player: Player)
@@ -216,8 +135,8 @@ local function claim(player: Player)
 	end
 	local prize = RewardData.Days[nextDay]
 	daily.day, daily.lastClaim = nextDay, t
-	local given = grant(player, data, wheel, prize, "Daily")
-	saveSoon(player, given.pet ~= nil)
+	local given = grant(player, data, wheel, prize)
+	PlayerData.SaveNow(player)
 	NotifyService.Send(player, { text = `Day {nextDay} reward: {describe(given)}`, kind = "success", icon = "info" } :: any)
 	ResultRemote:FireClient(player, { kind = "daily", ok = true, day = nextDay, given = given })
 	pushState(player)
@@ -248,9 +167,9 @@ local function spin(player: Player)
 			break
 		end
 	end
-	local given = grant(player, data, wheel, RewardData.Wheel[index].prize, "Wheel")
-	saveSoon(player, given.pet ~= nil)
-	ResultRemote:FireClient(player, { kind = "spin", ok = true, index = index, given = given, text = describe(given) })
+	local given = grant(player, data, wheel, RewardData.Wheel[index].prize)
+	PlayerData.SaveNow(player)
+	ResultRemote:FireClient(player, { kind = "spin", ok = true, index = index, given = given, text = describe(given), big = RewardData.Wheel[index].big == true })
 	-- The toast waits for the wheel to stop on the client (about 5 s).
 	task.delay(5.2, function()
 		if player.Parent == Players then

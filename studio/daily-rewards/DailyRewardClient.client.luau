@@ -233,10 +233,10 @@ for day, prize in RewardData.Days do
 	local icon
 	local extras = {} -- prize details hidden once the day is claimed
 	if big then
-		icon = image(face, Icons.pets, { name = "Icon", x = w / 2, y = 136, w = 150, h = 150, anchor = Vector2.new(0.5, 0.5), z = 4 })
-		image(face, Icons.star, { name = "Star", x = w - 62, y = 58, w = 56, h = 56, rot = 12, z = 5 })
-		Html.label(face, { name = "Amount", text = "RARE PET", ts = 32, font = "Num", stroke = 7, x = 0, y = 218, w = w, h = 40, z = 6 })
-		Html.label(face, { name = "Extra", text = "+ " .. money(prize.cash or 0), ts = 26, font = "Num", color = C.Cash, stroke = 6, x = 0, y = 256, w = w, h = 32, z = 6 })
+		icon = image(face, Icons.cash, { name = "Icon", x = w / 2 - 14, y = 132, w = 140, h = 140, anchor = Vector2.new(0.5, 0.5), z = 4 })
+		image(face, Icons.capsule, { name = "Capsule", x = w - 92, y = 120, w = 78, h = 78, rot = 12, z = 5 })
+		Html.label(face, { name = "Amount", text = money(prize.cash or 0), ts = 38, font = "Num", color = C.Cash, stroke = 7, x = 0, y = 214, w = w, h = 44, z = 6 })
+		Html.label(face, { name = "Extra", text = `+ {prize.capsules or 0} Capsules`, ts = 24, font = "Num", stroke = 6, x = 0, y = 258, w = w, h = 32, z = 6 })
 	else
 		icon = image(face, Icons[RewardData.Icon(prize)], { name = "Icon", x = w / 2, y = 136, w = 112, h = 112, anchor = Vector2.new(0.5, 0.5), z = 4 })
 		local amount = if prize.cash then money(prize.cash) else `x{prize.capsules or 0}`
@@ -483,7 +483,7 @@ end
 ---------------------------------------------------------------- HUD buttons (small, under the Settings gear)
 -- Same size and plate as the gear (64x64, no gloss / shine), icon only, stacked under it and
 -- following its pin. The red dot says something is waiting; a tiny clock under each button
--- counts down otherwise. DesignUI HUD moves the leaderboard 76 px left to leave this column free.
+-- counts down otherwise. Slot 3 is the Leaderboard toggle (DesignUI HUD), which opens to the left.
 type Tile = { plate: any, status: TextLabel, dot: Frame, dotText: TextLabel, icon: ImageLabel }
 local tiles: { [string]: Tile } = {}
 local TILE, TILE_GAP, DOT = 64, 14, 24
@@ -676,13 +676,13 @@ ResultRemote.OnClientEvent:Connect(function(result)
 			card.scale.Scale = 1.2
 			TweenService:Create(card.scale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 		end
-		SoundService:PlayLocalSound(if result.given and result.given.pet then bigWinSound else winSound)
+		SoundService:PlayLocalSound(if result.day == 7 then bigWinSound else winSound)
 	elseif result.kind == "spin" then
 		if result.ok and typeof(result.index) == "number" and RewardData.Wheel[result.index] then
 			if openPanel ~= wheelPanel then
 				showPanel(wheelPanel)
 			end
-			playSpin(result.index, result.text or RewardData.Wheel[result.index].name, result.given and result.given.pet ~= nil)
+			playSpin(result.index, result.text or RewardData.Wheel[result.index].name, result.big == true)
 		elseif disc:GetAttribute("Animating") ~= true then
 			spinning = false
 			showResult(if result.reason == "BUSY" then "Busy, try again in a moment" else "No spins left", G.Grey)
