@@ -390,7 +390,7 @@ end)
 local tracker = Instance.new("Frame")
 tracker.Name = "Tracker"
 tracker.AnchorPoint = Vector2.new(1, 0)
-tracker.Position = UDim2.new(1, -28, 0, 96) -- clear of the Settings/Daily/Spin/Leaderboard column
+tracker.Position = UDim2.new(1, -10, 0, 96) -- placeTracker() moves it left of the leaderboard
 tracker.Size = UDim2.fromOffset(150, 0)
 tracker.AutomaticSize = Enum.AutomaticSize.Y
 tracker.BackgroundColor3 = C.Dark
@@ -411,6 +411,28 @@ local trackerTitle = label(tracker, "QUESTS", FONT_TITLE, 10, C.Gold)
 trackerTitle.Size = UDim2.new(1, 0, 0, 14)
 trackerTitle.LayoutOrder = 0
 local rows: { [string]: TextLabel } = {}
+
+-- The HUD leaderboard is always on the top right (DesignUI HUD), so the tracker sits just
+-- left of it (or left of its collapsed tab), top-aligned, following pins and tweens.
+local function placeTracker()
+	if not tracker.Visible then
+		return
+	end
+	local main = player.PlayerGui:FindFirstChild("FreeAPet")
+	local hud = main and main:FindFirstChild("HUD", true)
+	local board = hud and hud:FindFirstChild("Leaderboard")
+	local tab = hud and hud:FindFirstChild("LbTab")
+	local ref = if board and board:IsA("GuiObject") and board.Visible then board elseif tab and tab:IsA("GuiObject") and tab.Visible then tab else nil
+	if ref then
+		local s = stageScale.Scale
+		local x = (ref.AbsolutePosition.X - stage.AbsolutePosition.X) / s - 6
+		local y = (ref.AbsolutePosition.Y - stage.AbsolutePosition.Y) / s
+		tracker.Position = UDim2.fromOffset(x, y)
+	else
+		tracker.Position = UDim2.new(1, -10, 0, 96)
+	end
+end
+RunService.Heartbeat:Connect(placeTracker)
 
 local function refreshTracker()
 	local any = false

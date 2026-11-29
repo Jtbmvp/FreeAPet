@@ -2,7 +2,7 @@
 -- DailyRewardClient (MIDAS, 2026-11-29): the 7-day reward calendar, the lucky wheel
 -- and their two HUD buttons. Built with the game's own DesignUI primitives (Html.panel,
 -- Html.plate, HudImages) so both panels look like the Store / Travel panels.
---   HUD: small icon-only "Daily" and "Spin" buttons stacked under the Settings gear, follow it
+--   HUD: small icon-only "Spin" and "Daily" buttons in one row to the left of the Settings gear, follow it
 --        (pins, fades); red dot when ready, otherwise a tiny HH:MM:SS countdown.
 --   Server decides everything (24 h after the last claim / free spin, server os.time);
 --   the wheel only animates to the index the server sent.
@@ -480,16 +480,16 @@ local function playSpin(index: number, text: string, isBig: boolean)
 	end)
 end
 
----------------------------------------------------------------- HUD buttons (small, under the Settings gear)
--- Same size and plate as the gear (64x64, no gloss / shine), icon only, stacked under it and
+---------------------------------------------------------------- HUD buttons (small, in a row left of the Settings gear)
+-- Same size and plate as the gear (64x64, no gloss / shine), icon only, on the gear's line and
 -- following its pin. The red dot says something is waiting; a tiny clock under each button
--- counts down otherwise. Slot 3 is the Leaderboard toggle (DesignUI HUD), which opens to the left.
+-- counts down otherwise. Right to left: Settings, Spin (slot 1), Daily (slot 2).
 type Tile = { plate: any, status: TextLabel, dot: Frame, dotText: TextLabel, icon: ImageLabel }
 local tiles: { [string]: Tile } = {}
 local TILE, TILE_GAP, DOT = 64, 14, 24
 local TILE_DEFS = {
-	{ id = "Daily", img = IMG.gift, grad = G.Blue, slot = 1, panel = daily },
-	{ id = "Spin", img = IMG.wheel, grad = G.Purple, slot = 2, panel = wheelPanel },
+	{ id = "Daily", img = IMG.gift, grad = G.Blue, slot = 2, panel = daily },
+	{ id = "Spin", img = IMG.wheel, grad = G.Purple, slot = 1, panel = wheelPanel },
 }
 
 local function findHud(): Frame?
@@ -501,7 +501,7 @@ end
 local function makeTile(hud: Frame, def: any)
 	local plate = Html.plate(hud, {
 		name = "MIDAS_" .. def.id, x = 0, y = 0, w = TILE, h = TILE, grad = def.grad, stud = false, b = 4, r = 9, sh = 3, hi = 3, lo = 4,
-		gloss = false, shine = false, press = 3, pressScale = 0.92, hitX = 28, hitY = 6,
+		gloss = false, shine = false, press = 3, pressScale = 0.92, hitX = 7, hitY = 6,
 	})
 	plate.Root.ZIndex = 4
 	local icon = image(plate.Content, def.img, { name = "Icon", x = -2, y = -4, w = 68, h = 68, rot = -6, z = 7 })
@@ -527,10 +527,10 @@ local function placeTiles(hud: Frame)
 			local r = t.plate.Root
 			if gear and gear:IsA("GuiObject") then
 				local p = gear.Position
-				r.Position = p + UDim2.fromOffset(0, def.slot * (TILE + TILE_GAP))
+				r.Position = p - UDim2.fromOffset(def.slot * (TILE + TILE_GAP), 0)
 				r.Visible = gear.Visible
 			else
-				r.Position = UDim2.fromOffset(1840, 12 + def.slot * (TILE + TILE_GAP))
+				r.Position = UDim2.fromOffset(1840 - def.slot * (TILE + TILE_GAP), 12)
 			end
 		end
 	end
