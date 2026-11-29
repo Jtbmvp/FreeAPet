@@ -311,6 +311,53 @@ flash.BackgroundTransparency = 1
 flash.ZIndex = 10
 flash.Parent = gui
 
+-- cinematic letterbox bars (2026-11-29 polish): in while the trip plays, out when control returns
+local BAR_H = 0.1
+local bars = {}
+for i, anchor in { 0, 1 } do
+	local b = Instance.new("Frame")
+	b.Name = "Letterbox" .. i
+	b.AnchorPoint = Vector2.new(0, anchor)
+	b.Position = UDim2.fromScale(0, anchor)
+	b.Size = UDim2.fromScale(1, 0)
+	b.BackgroundColor3 = Color3.new(0, 0, 0)
+	b.BorderSizePixel = 0
+	b.ZIndex = 5
+	b.Parent = gui
+	bars[i] = b
+end
+local function setBars(on: boolean, time: number)
+	for _, b in bars do
+		TweenService:Create(b, TweenInfo.new(time, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut), { Size = UDim2.fromScale(1, if on then BAR_H else 0) }):Play()
+	end
+end
+
+-- sound cues (ids from Shared.Config.Sounds / KingdomAmbience, licensed library audio)
+local SND = {
+	portal = "rbxassetid://9120733724", -- Whoosh Rising Swish Airy
+	leap = "rbxassetid://9126047581", -- Synth Air Whoosh
+	chute = "rbxassetid://9126283592", -- Wood Swish Ruler Whoosh
+	land = "rbxassetid://9117969687", -- Punch Kit Beefy Hit 2
+	wind = "rbxassetid://9114625745", -- Gods Wind (loop)
+}
+local function cue(key: string, volume: number, pitch: number?, looped: boolean?): Sound
+	local s = Instance.new("Sound")
+	s.SoundId = SND[key]
+	s.Volume = volume
+	s.PlaybackSpeed = pitch or 1
+	s.Looped = looped == true
+	local group = game:GetService("SoundService"):FindFirstChild("SFX")
+	if group and group:IsA("SoundGroup") then
+		s.SoundGroup = group
+	end
+	s.Parent = gui
+	s:Play()
+	if not looped then
+		task.delay(6, s.Destroy, s)
+	end
+	return s
+end
+
 --------------------------------------------------------------------------------------------
 -- Sky drop: a client-only copy of the character skydives onto the destination island, seen
 -- from above and behind (Fortnite style); halfway down a stud-style parachute opens, the fall
@@ -457,7 +504,6 @@ local function smooth(a: number): number
 	a = math.clamp(a, 0, 1)
 	return a * a * (3 - 2 * a)
 end
-
 local function tween(obj: Instance, time: number, props: { [string]: any }, style: Enum.EasingStyle?)
 	local tw = TweenService:Create(obj, TweenInfo.new(time, style or Enum.EasingStyle.Quad), props)
 	tw:Play()
@@ -584,6 +630,11 @@ local function endTrip(t: { [string]: any })
 	end
 	restoreAtmosphere(t)
 	showHud(t)
+	if t.wind then
+		t.wind:Destroy()
+		t.wind = nil
+	end
+	setBars(false, 0.01)
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Custom
 	cam.FieldOfView = t.fov
@@ -668,6 +719,8 @@ local function play(biome: string)
 		return
 	end
 	hideHud(t)
+	setBars(true, 0.5)
+	cue("portal", 0.45, 0.9)
 	local o = stageOrigin()
 	t.stage = buildStage(o, color)
 	-- the game's thick haze would wash the stage out: thin it while we are there (client only, restored)
@@ -759,6 +812,7 @@ local function play(biome: string)
 	portal.speed = 6
 	portal.glow = 2.5
 	portal.burst(30)
+	cue("leap", 0.5)
 	Teleport:FireServer("enter")
 	flash.BackgroundColor3 = Color3.new(1, 1, 1)
 	tween(flash, 0.12, { BackgroundTransparency = 0 }).Completed:Wait()
@@ -851,6 +905,7 @@ local function play(biome: string)
 	local chuteScale, chuteShown, lastScale = 0, false, -1
 	local hinge = Vector3.new(0, 1.6, 0)
 	f.Parent = workspace
+	t.wind = cue("wind", 0.5, 1.4, true)
 
 	local total = FREE_T + GLIDE_T
 	local function pathAt(tau: number): (Vector3, number)
@@ -900,6 +955,10 @@ local function play(biome: string)
 				chuteShown = true
 				chuteModel.Parent = f
 				pose(rig, 2.7, 0.15) -- arms up holding the lines
+				cue("chute", 0.55, 0.85)
+				if t.wind then
+					tween(t.wind, 0.8, { Volume = 0.15, PlaybackSpeed = 1 })
+				end
 			end
 			chuteScale = backOut(math.clamp((tau - FREE_T) / 0.4, 0, 1))
 		elseif landT >= 0 then
@@ -955,6 +1014,11 @@ local function play(biome: string)
 		if tau >= total and landT < 0 then
 			landT = os.clock()
 			landPoof(goal, color)
+			cue("land", 0.35, 0.8)
+			setBars(false, 0.45)
+			if t.wind then
+				tween(t.wind, 0.4, { Volume = 0 })
+			end
 		end
 		if landT >= 0 and os.clock() - landT >= LAND_T then
 			done = true

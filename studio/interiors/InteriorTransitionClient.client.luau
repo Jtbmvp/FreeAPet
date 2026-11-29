@@ -84,6 +84,40 @@ do
 	vignette[i] = f
 end
 
+-- cinematic letterbox bars (slide in on start, out on arrival)
+local BAR_H = 0.11
+local bars = {}
+for i, anchor in { 0, 1 } do
+	local b = Instance.new("Frame")
+	b.Name = "Letterbox" .. i
+	b.AnchorPoint = Vector2.new(0, anchor)
+	b.Position = UDim2.fromScale(0, anchor)
+	b.Size = UDim2.fromScale(1, 0)
+	b.BackgroundColor3 = Color3.new(0, 0, 0)
+	b.BorderSizePixel = 0
+	b.ZIndex = 4
+	b.Parent = gui
+	bars[i] = b
+end
+
+-- sound cues (Shared.Config.Sounds ids: "open" whoosh, "battleStart" rising whoosh)
+local function cue(id: string, volume: number, pitch: number?)
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = volume
+	s.PlaybackSpeed = pitch or 1
+	local group = game:GetService("SoundService"):FindFirstChild("SFX")
+	if group and group:IsA("SoundGroup") then
+		s.SoundGroup = group
+	end
+	s.Parent = gui
+	s:Play()
+	task.delay(6, s.Destroy, s)
+end
+local SND_WHOOSH = "rbxassetid://9126283592"
+local SND_TITLE = "rbxassetid://9120733724"
+local baseFov: number? = nil
+
 local card = Instance.new("Frame")
 card.Name = "Card"
 card.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -223,6 +257,14 @@ local function restore(id: number, arrivedCf: CFrame?)
 	end
 	setCardAlpha(1, spec.fadeIn * 0.7)
 	tween(cardScale, spec.fadeIn, { Scale = 1.06 })
+	for _, b in bars do
+		tween(b, spec.fadeIn + 0.25, { Size = UDim2.fromScale(1, 0) }, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
+	end
+	if baseFov then
+		cam.FieldOfView = baseFov + 6
+		tween(cam, spec.fadeIn + 0.3, { FieldOfView = baseFov }, Enum.EasingStyle.Quart)
+		baseFov = nil
+	end
 	lockControls(false)
 	ProximityPromptService.Enabled = promptsWere
 	task.delay(spec.fadeIn + 0.35, function()
@@ -271,6 +313,14 @@ local function start(info)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local door = typeof(info.door) == "Vector3" and info.door or nil
 
+	for _, b in bars do
+		b.Size = UDim2.fromScale(1, 0)
+		tween(b, 0.35, { Size = UDim2.fromScale(1, BAR_H) }, Enum.EasingStyle.Quart)
+	end
+	baseFov = baseFov or cam.FieldOfView
+	tween(cam, spec.cam + spec.fade, { FieldOfView = (baseFov :: number) - 10 }, Enum.EasingStyle.Sine, Enum.EasingDirection.In)
+	cue(SND_WHOOSH, 0.4, if info.enter then 1 else 1.15)
+
 	if root and door then
 		local away = Vector3.new(root.Position.X - door.X, 0, root.Position.Z - door.Z)
 		away = if away.Magnitude > 0.1 then away.Unit else -root.CFrame.LookVector
@@ -289,7 +339,7 @@ local function start(info)
 			cam,
 			spec.cam,
 			{ CFrame = CFrame.lookAt(camPos, doorFocus) },
-			Enum.EasingStyle.Sine,
+			Enum.EasingStyle.Cubic,
 			Enum.EasingDirection.InOut
 		)
 	end
@@ -309,6 +359,7 @@ local function start(info)
 			phase = "black"
 			cardShownAt = os.clock()
 			if info.enter then
+				cue(SND_TITLE, 0.3, 1.1)
 				setCardAlpha(0, 0.3)
 				tween(cardScale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
 				tween(line, 0.45, { Size = UDim2.fromOffset(220, 4) })
