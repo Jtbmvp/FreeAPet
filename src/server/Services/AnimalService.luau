@@ -107,6 +107,11 @@ local function createModel(record: AnimalRecord, cframe: CFrame): Model
 	model:ScaleTo(targetScale(record, model))
 	model:SetAttribute("AnimalId", record.id)
 	model:SetAttribute("SpeciesId", record.speciesId)
+	-- Display-only value for the client nametag ("$7/s").
+	model:SetAttribute(
+		"PetIncome",
+		AnimalMath.ValuePerSecond(record.speciesId, record.size, record.level, record.legacyIncomeFloor)
+	)
 	model:SetAttribute("OwnerUserId", record.ownerUserId)
 	model:PivotTo(cframe)
 	model:SetAttribute("State", record.state)
@@ -339,6 +344,10 @@ function AnimalService.Rescale(record: AnimalRecord)
 		if math.abs(model:GetScale() - goal) > 0.005 then
 			model:ScaleTo(goal)
 		end
+		model:SetAttribute(
+			"PetIncome",
+			AnimalMath.ValuePerSecond(record.speciesId, record.size, record.level, record.legacyIncomeFloor)
+		)
 	end
 end
 
