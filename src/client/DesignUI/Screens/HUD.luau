@@ -276,11 +276,12 @@ function HUD:_buildLeaderboard(g)
 	local over, overY, pinned = 0, 0, false
 	local open = true
 	local function apply(animated)
-		-- right:16 on the phone; on the wall everywhere else.
-		local openX = if pinned then 1484 + over + 16 - Layout.EDGE else 1484
+		-- right:16 on the phone; on the wall everywhere else. It steps left of the column of
+		-- small Daily / Spin buttons that sits under the gear (DailyRewardClient, 64 + 12 gap).
+		local openX = (if pinned then 1484 + over + 16 - Layout.EDGE else 1484) - 76
 		local y = if pinned then 80 - overY - (12 - Layout.EDGE) else 80
 		local panelX = open and openX or (1920 + over + 24)
-		local tabX = open and (1920 + over) or (1920 + over - 60)
+		local tabX = open and (1920 + over) or (openX + 420 - 60)
 		if animated then
 			panel.Visible = true
 			tab.Visible = true

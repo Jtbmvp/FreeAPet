@@ -2,8 +2,8 @@
 -- DailyRewardClient (MIDAS, 2026-11-29): the 7-day reward calendar, the lucky wheel
 -- and their two HUD buttons. Built with the game's own DesignUI primitives (Html.panel,
 -- Html.plate, HudImages) so both panels look like the Store / Travel panels.
---   HUD: "Daily" and "Spin" sit either side of the top-centre Travel button, follow it
---        (pins, fades) and show "READY!" or a live HH:MM:SS countdown.
+--   HUD: small icon-only "Daily" and "Spin" buttons stacked under the Settings gear, follow it
+--        (pins, fades); red dot when ready, otherwise a tiny HH:MM:SS countdown.
 --   Server decides everything (24 h after the last claim / free spin, server os.time);
 --   the wheel only animates to the index the server sent.
 -- Buttons get the game click from StarterPlayerScripts.UIButtonSounds.
@@ -480,13 +480,16 @@ local function playSpin(index: number, text: string, isBig: boolean)
 	end)
 end
 
----------------------------------------------------------------- HUD buttons (either side of Travel)
-type Tile = { plate: any, status: TextLabel, dot: Frame, icon: ImageLabel }
+---------------------------------------------------------------- HUD buttons (small, under the Settings gear)
+-- Same size and plate as the gear (64x64, no gloss / shine), icon only, stacked under it and
+-- following its pin. The red dot says something is waiting; a tiny clock under each button
+-- counts down otherwise. DesignUI HUD moves the leaderboard 76 px left to leave this column free.
+type Tile = { plate: any, status: TextLabel, dot: Frame, dotText: TextLabel, icon: ImageLabel }
 local tiles: { [string]: Tile } = {}
-local TILE_W, TILE_GAP = 214, 16
+local TILE, TILE_GAP, DOT = 64, 14, 24
 local TILE_DEFS = {
-	{ id = "Daily", text = "Daily", img = IMG.gift, grad = G.Blue, side = -1, panel = daily },
-	{ id = "Spin", text = "Spin", img = IMG.wheel, grad = G.Purple, side = 1, panel = wheelPanel },
+	{ id = "Daily", img = IMG.gift, grad = G.Blue, slot = 1, panel = daily },
+	{ id = "Spin", img = IMG.wheel, grad = G.Purple, slot = 2, panel = wheelPanel },
 }
 
 local function findHud(): Frame?
@@ -495,28 +498,17 @@ local function findHud(): Frame?
 	return if hud and hud:IsA("Frame") then hud else nil
 end
 
-local function anchorButton(hud: Frame): GuiObject?
-	local travel = hud:FindFirstChild("TravelButton") -- BiomeTeleportClient's copy of Base
-	if travel and travel:IsA("GuiObject") then
-		return travel
-	end
-	local base = hud:FindFirstChild("Base")
-	return if base and base:IsA("GuiObject") then base else nil
-end
-
 local function makeTile(hud: Frame, def: any)
 	local plate = Html.plate(hud, {
-		name = "MIDAS_" .. def.id, x = 0, y = 0, w = TILE_W, h = 84, grad = def.grad, b = 5, r = 8, sh = 6, hi = 5, lo = 8,
-		press = 5, pressScale = 0.97, hitY = 19,
+		name = "MIDAS_" .. def.id, x = 0, y = 0, w = TILE, h = TILE, grad = def.grad, stud = false, b = 4, r = 9, sh = 3, hi = 3, lo = 4,
+		gloss = false, shine = false, press = 3, pressScale = 0.92, hitX = 28, hitY = 6,
 	})
 	plate.Root.ZIndex = 4
-	local icon = image(plate.Content, def.img, { name = "Icon", x = -18, y = -20, w = 104, h = 104, rot = -8, z = 7 })
-	Html.bob(icon, 2.4, 4)
-	Html.label(plate.Content, { name = "Name", text = def.text, ts = 32, stroke = 7, x = 86, y = 5, w = TILE_W - 96, h = 40, z = 7 })
-	local status = Html.label(plate.Content, { name = "Status", text = "", ts = 24, font = "Num", stroke = 6, x = 86, y = 41, w = TILE_W - 96, h = 32, z = 7 })
-	local dot = circle(plate.Root, { name = "Dot", x = TILE_W - 14, y = -12, w = 34, h = 34, anchor = Vector2.new(0.5, 0), bg = C.Badge, z = 30 })
-	Html.border(dot, 4, INK2)
-	Html.label(dot, { text = "!", ts = 24, stroke = 5, z = 31 })
+	local icon = image(plate.Content, def.img, { name = "Icon", x = -2, y = -4, w = 68, h = 68, rot = -6, z = 7 })
+	local status = Html.label(plate.Root, { name = "Status", text = "", ts = 16, font = "Num", stroke = 4, x = -6, y = TILE - 6, w = TILE + 12, h = 20, z = 8 })
+	local dot = circle(plate.Root, { name = "Dot", x = TILE - 6, y = -8, w = DOT, h = DOT, anchor = Vector2.new(0.5, 0), bg = C.Badge, z = 30 })
+	Html.border(dot, 3, INK2)
+	local dotText = Html.label(dot, { text = "!", ts = 17, stroke = 4, z = 31 })
 	dot.Visible = false
 	plate.Activated:Connect(function()
 		if player:GetAttribute("InBattle") ~= true then
@@ -524,22 +516,21 @@ local function makeTile(hud: Frame, def: any)
 			showPanel(def.panel)
 		end
 	end)
-	tiles[def.id] = { plate = plate, status = status, dot = dot, icon = icon }
+	tiles[def.id] = { plate = plate, status = status, dot = dot, dotText = dotText, icon = icon }
 end
 
 local function placeTiles(hud: Frame)
-	local anchor = anchorButton(hud)
+	local gear = hud:FindFirstChild("SettingsBtn")
 	for _, def in TILE_DEFS do
 		local t = tiles[def.id]
 		if t then
 			local r = t.plate.Root
-			if anchor then
-				local p, w = anchor.Position, anchor.Size.X.Offset
-				local dx = if def.side < 0 then -TILE_GAP - TILE_W else w + TILE_GAP
-				r.Position = p + UDim2.fromOffset(dx, 0)
-				r.Visible = anchor.Visible or (anchor.Name == "Base" and hud:FindFirstChild("TravelButton") ~= nil)
+			if gear and gear:IsA("GuiObject") then
+				local p = gear.Position
+				r.Position = p + UDim2.fromOffset(0, def.slot * (TILE + TILE_GAP))
+				r.Visible = gear.Visible
 			else
-				r.Position = UDim2.fromOffset(800 + (if def.side < 0 then -TILE_GAP - TILE_W else 320 + TILE_GAP), 22)
+				r.Position = UDim2.fromOffset(1840, 12 + def.slot * (TILE + TILE_GAP))
 			end
 		end
 	end
@@ -550,15 +541,17 @@ local function refreshTiles()
 	if d and state then
 		local ready = state.daily.ready
 		d.dot.Visible = ready
-		d.status.Text = if ready then "READY!" else clockText((state.daily.nextAt or 0) - serverNow())
-		d.status.TextColor3 = if ready then C.GoldLight else C.White
+		d.dotText.Text = "!"
+		d.status.Visible = not ready
+		d.status.Text = clockText((state.daily.nextAt or 0) - serverNow())
 	end
 	local s = tiles.Spin
 	if s and state then
 		local n = spinsAvailable()
 		s.dot.Visible = n > 0
-		s.status.Text = if n > 1 then `READY! x{n}` elseif n == 1 then "READY!" else clockText((state.wheel.freeAt or 0) - serverNow())
-		s.status.TextColor3 = if n > 0 then C.GoldLight else C.White
+		s.dotText.Text = if n > 1 then tostring(math.min(n, 9)) else "!"
+		s.status.Visible = n == 0
+		s.status.Text = clockText((state.wheel.freeAt or 0) - serverNow())
 	end
 end
 
@@ -615,7 +608,7 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	for _, t in tiles do
 		if t.dot.Visible then
-			local k = 34 + math.sin(pulse * 6) * 3
+			local k = DOT + math.sin(pulse * 6) * 2
 			t.dot.Size = UDim2.fromOffset(k, k)
 		end
 	end
