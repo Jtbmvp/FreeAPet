@@ -304,17 +304,25 @@ Players.PlayerRemoving:Connect(function(player)
 	lastRequest[player], timeOffset[player] = nil, nil
 end)
 
--- Studio-only QA hook: move this player's clock forward to test the 24 h /
--- 48 h rules without waiting (never present in a live server).
+-- Studio-only QA hook: "advance" moves this player's clock forward to test the
+-- 24 h / 48 h rules without waiting; "reset" clears the daily/free-spin dates
+-- (never present in a live server).
 if game:GetService("RunService"):IsStudio() then
 	local hook = Instance.new("BindableFunction")
 	hook.Name = "DailyRewardStudioTest"
 	hook.OnInvoke = function(player: Player, what: string, hours: number?)
+		local _, daily, wheel = records(player)
 		if what == "advance" and typeof(hours) == "number" then
 			timeOffset[player] = (timeOffset[player] or 0) + hours * 3600
 			pushState(player)
+		elseif what == "reset" and daily and wheel then
+			-- Fresh start for the Studio test account (e.g. dates left in the future by "advance").
+			daily.day, daily.lastClaim = 0, 0
+			wheel.lastFree = 0
+			timeOffset[player] = nil
+			PlayerData.SaveNow(player)
+			pushState(player)
 		end
-		local _, daily, wheel = records(player)
 		return `daily day={daily and daily.day} last={daily and daily.lastClaim} | wheel extra={wheel and wheel.extra} lastFree={wheel and wheel.lastFree} total={wheel and wheel.total} | offset={timeOffset[player] or 0}`
 	end
 	hook.Parent = game:GetService("ServerStorage")

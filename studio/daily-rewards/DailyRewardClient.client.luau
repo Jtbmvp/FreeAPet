@@ -1,16 +1,18 @@
 --!nonstrict
--- DailyRewardClient (MIDAS, 2026-11-29): HUD tiles "Daily" + "Spin" (copies of the
--- HUD's own square tiles, with a red dot when something is ready), the 7-day
--- calendar popup (opens by itself on join when a reward is ready) and the lucky
--- wheel. The server decides everything; the wheel only animates to the index the
--- server sent. Buttons get the game click from StarterPlayerScripts.UIButtonSounds.
+-- DailyRewardClient (MIDAS, 2026-11-29): the 7-day reward calendar, the lucky wheel
+-- and their two HUD buttons. Built with the game's own DesignUI primitives (Html.panel,
+-- Html.plate, HudImages) so both panels look like the Store / Travel panels.
+--   HUD: "Daily" and "Spin" sit either side of the top-centre Travel button, follow it
+--        (pins, fades) and show "READY!" or a live HH:MM:SS countdown.
+--   Server decides everything (24 h after the last claim / free spin, server os.time);
+--   the wheel only animates to the index the server sent.
+-- Buttons get the game click from StarterPlayerScripts.UIButtonSounds.
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
-local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 local Folder = ReplicatedStorage:WaitForChild("DailyRewards")
@@ -20,30 +22,23 @@ local StateRemote = Remotes:WaitForChild("State") :: RemoteEvent
 local RequestRemote = Remotes:WaitForChild("Request") :: RemoteEvent
 local ResultRemote = Remotes:WaitForChild("Result") :: RemoteEvent
 
--- Theme (Client.DesignUI.Core.Theme values)
-local C = {
-	Outline = Color3.fromHex("0D1119"),
-	Dark = Color3.fromHex("15171C"),
-	Bar = Color3.fromHex("1A1D23"),
-	White = Color3.new(1, 1, 1),
-	Muted = Color3.fromHex("CFCFD3"),
-	Gold = Color3.fromHex("FFD23C"),
-	Ok = Color3.fromHex("6AE454"),
-	Badge = Color3.fromHex("E7413B"),
+local Core = player:WaitForChild("PlayerScripts"):WaitForChild("Client"):WaitForChild("DesignUI"):WaitForChild("Core")
+local Theme = require(Core.Theme)
+local Html = require(Core.Html)
+local Motion = require(Core.Motion)
+local Layout = require(Core.Layout)
+
+local C, G = Theme.Colors, Theme.Grad
+local INK, INK2 = Html.INK, Html.INK2
+local Icons = Html.Icons
+local IMG = { -- tools/daily-ui/make_icons.ps1, uploaded to the game's group
+	gift = "rbxassetid://77038472660480",
+	wheel = "rbxassetid://85389172587939",
+	pointer = "rbxassetid://111917590019000",
+	wedge = "rbxassetid://119136379622539",
+	glow = "rbxassetid://122346163611644",
 }
-local GRAD = {
-	Green = { Color3.fromHex("7FE46C"), Color3.fromHex("4FC441") },
-	Gold = { Color3.fromHex("FFD75A"), Color3.fromHex("F0AA1C") },
-	Grey = { Color3.fromHex("8C8D91"), Color3.fromHex("6C6D71") },
-	Close = { Color3.fromHex("E8423B"), Color3.fromHex("C92A24") },
-	Purple = { Color3.fromHex("A06CF0"), Color3.fromHex("7D45D6") },
-	Pink = { Color3.fromHex("F06CBA"), Color3.fromHex("D6479A") },
-	Strip = { Color3.fromHex("5C5C5E"), Color3.fromHex("444446") },
-}
-local FONT_TITLE = Font.fromName("Montserrat", Enum.FontWeight.Heavy)
-local FONT_BODY = Font.fromName("Montserrat", Enum.FontWeight.Bold)
-local FONT_NUM = Font.fromName("FredokaOne")
-local REF = Vector2.new(750, 369)
+local CANVAS = Vector2.new(1920, 1080)
 
 ---------------------------------------------------------------- sounds
 local soundGroup = SoundService:FindFirstChild("UI")
@@ -62,143 +57,98 @@ local bigWinSound = makeSound("rbxassetid://9044739323", 0.7) -- Config.Sounds.l
 local openSound = makeSound("rbxassetid://9126283592", 0.3) -- Config.Sounds.open
 
 ---------------------------------------------------------------- helpers
-local function corner(parent: Instance, radius: number | UDim)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = if typeof(radius) == "UDim" then radius else UDim.new(0, radius)
-	c.Parent = parent
-end
-local function stroke(parent: Instance, thickness: number, color: Color3?)
-	local s = Instance.new("UIStroke")
-	s.Thickness, s.Color = thickness, color or C.Outline
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = parent
-	return s
-end
-local function gradient(parent: Instance, pair: { Color3 })
-	local g = Instance.new("UIGradient")
-	g.Color = ColorSequence.new(pair[1], pair[2])
-	g.Rotation = 90
-	g.Parent = parent
-	return g
-end
-local function label(parent: Instance, text: string, font: Font, size: number, color: Color3?, align: Enum.TextXAlignment?): TextLabel
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Text, l.FontFace, l.TextSize = text, font, size
-	l.TextColor3 = color or C.White
-	l.TextXAlignment = align or Enum.TextXAlignment.Center
-	l.Parent = parent
-	local s = Instance.new("UIStroke")
-	s.Thickness, s.Color, s.Parent = 1.2, C.Outline, l
-	return l
-end
-local function frame(parent: Instance, size: UDim2, pos: UDim2, color: Color3?, transparency: number?): Frame
-	local f = Instance.new("Frame")
-	f.Size, f.Position = size, pos
-	f.BackgroundColor3 = color or C.Dark
-	f.BackgroundTransparency = transparency or 0
-	f.BorderSizePixel = 0
-	f.Parent = parent
-	return f
-end
-local function button(parent: Instance, text: string, pair: { Color3 }, size: UDim2, textSize: number?): (TextButton, TextLabel, UIGradient)
-	local b = Instance.new("TextButton")
-	b.Name = text:gsub("%W", "") .. "Button"
-	b.AutoButtonColor = false
-	b.Size = size
-	b.BackgroundColor3 = C.White
-	b.Text = ""
-	b.Parent = parent
-	corner(b, 8)
-	stroke(b, 2)
-	local g = gradient(b, pair)
-	local t = label(b, text, FONT_TITLE, textSize or 14)
-	t.Size = UDim2.fromScale(1, 1)
-	local scale = Instance.new("UIScale")
-	scale.Parent = b
-	b.MouseEnter:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.08), { Scale = 1.05 }):Play()
-	end)
-	b.MouseLeave:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.08), { Scale = 1 }):Play()
-	end)
-	b.MouseButton1Down:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.06), { Scale = 0.94 }):Play()
-	end)
-	b.MouseButton1Up:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.08), { Scale = 1 }):Play()
-	end)
-	return b, t, g
-end
-local function setGradient(g: UIGradient, pair: { Color3 })
-	g.Color = ColorSequence.new(pair[1], pair[2])
-end
 local function clockText(seconds: number): string
 	seconds = math.max(0, math.floor(seconds))
 	return string.format("%02d:%02d:%02d", seconds // 3600, (seconds % 3600) // 60, seconds % 60)
 end
+local function money(n: number): string
+	return "$" .. tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+end
+local function image(parent: Instance, img: string, o: any): ImageLabel
+	local i = Html.make("ImageLabel", parent, { Name = o.name or "Image", Image = img, ScaleType = Enum.ScaleType.Fit })
+	i.Size = UDim2.fromOffset(o.w, o.h)
+	i.Position = UDim2.fromOffset(o.x or 0, o.y or 0)
+	if o.anchor then
+		i.AnchorPoint = o.anchor
+	end
+	if o.z then
+		i.ZIndex = o.z
+	end
+	if o.color then
+		i.ImageColor3 = o.color
+	end
+	if o.alpha then
+		i.ImageTransparency = o.alpha
+	end
+	if o.rot then
+		i.Rotation = o.rot
+	end
+	return i
+end
+local function circle(parent: Instance, o: any): Frame
+	local f = Html.box(parent, o)
+	Html.corner(f, UDim.new(0.5, 0))
+	return f
+end
 
----------------------------------------------------------------- screen
+---------------------------------------------------------------- screen (same canvas as the game's HUD)
 local gui = Instance.new("ScreenGui")
 gui.Name = "DailyRewardGui"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
+gui.ScreenInsets = Enum.ScreenInsets.None
 gui.DisplayOrder = 36
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = player:WaitForChild("PlayerGui")
 
-local stage = frame(gui, UDim2.fromOffset(REF.X, REF.Y), UDim2.fromScale(0.5, 0.5), nil, 1)
-stage.Name = "Stage"
-stage.AnchorPoint = Vector2.new(0.5, 0.5)
-local stageScale = Instance.new("UIScale")
-stageScale.Parent = stage
-local function rescale()
-	local camera = Workspace.CurrentCamera
-	if not camera then
+local dim = Html.make("TextButton", gui, {
+	Name = "Dim", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, Visible = false,
+})
+local root = Html.make("Frame", gui, { Name = "Root", Size = UDim2.fromScale(1, 1) })
+local stage = Html.make("Frame", root, {
+	Name = "Stage", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(CANVAS.X, CANVAS.Y),
+})
+local stageScale = Html.make("UIScale", stage)
+local fits: { { holder: Frame, scale: UIScale, w: number, h: number } } = {}
+local function fit()
+	local a = root.AbsoluteSize
+	if a.X <= 0 or a.Y <= 0 then
 		return
 	end
-	local vp = camera.ViewportSize
-	stageScale.Scale = math.clamp(math.min(vp.X / REF.X, vp.Y / REF.Y), 0.6, 4)
-	stage.Size = UDim2.fromOffset(vp.X / stageScale.Scale, vp.Y / stageScale.Scale)
+	local s = math.min(a.X / CANVAS.X, a.Y / CANVAS.Y)
+	stageScale.Scale = s
+	-- Phones: the panel grows to use the screen (the canvas is small there); desktop keeps 1.
+	local maxScale = if Layout.isMobile() then 1.3 else 1
+	for _, f in fits do
+		local room = math.min((a.X / s - 40) / f.w, (a.Y / s - 40) / f.h)
+		f.scale.Scale = math.clamp(room, 0.5, maxScale)
+	end
 end
-rescale()
-Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
-
-local dim = frame(stage, UDim2.fromScale(1, 1), UDim2.new(), Color3.new(0, 0, 0), 1)
-dim.Name = "Dim"
-dim.Visible = false
+root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 
 local state: any = nil
 local stateAt = 0
-local openPanel: Frame? = nil
+local openPanel: any = nil
 local spinning = false
 
 local function serverNow(): number
 	return if state then state.serverTime + (os.clock() - stateAt) else os.time()
 end
 
-local function panelShell(name: string, size: Vector2, title: string, pair: { Color3 }): (Frame, Frame)
-	local p = frame(stage, UDim2.fromOffset(size.X, size.Y), UDim2.fromScale(0.5, 0.5))
-	p.Name = name
-	p.AnchorPoint = Vector2.new(0.5, 0.5)
-	p.Visible = false
-	corner(p, 14)
-	stroke(p, 3)
-	local header = frame(p, UDim2.new(1, 0, 0, 34), UDim2.new(), C.White)
-	header.Name = "Header"
-	corner(header, 14)
-	gradient(header, pair)
-	local cover = frame(header, UDim2.new(1, 0, 0, 12), UDim2.new(0, 0, 1, -12), C.White) -- square bottom corners
-	gradient(cover, { pair[2], pair[2] })
-	local t = label(header, title, FONT_TITLE, 18)
-	t.Size = UDim2.fromScale(1, 1)
-	local close = button(header, "X", GRAD.Close, UDim2.fromOffset(28, 28), 15)
-	close.Name = "CloseButton"
-	close.AnchorPoint = Vector2.new(1, 0.5)
-	close.Position = UDim2.new(1, -5, 0.5, 0)
-	local scale = Instance.new("UIScale")
-	scale.Parent = p
-	return p, close :: any
+-- A game-style window (Html.panel) inside a holder that scales it to the screen.
+local function makePanel(name: string, w: number, h: number, grad: any, title: string, icon: string): any
+	local holder = Html.make("Frame", stage, {
+		Name = name .. "Fit", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(w, h),
+	})
+	local scale = Html.make("UIScale", holder)
+	table.insert(fits, { holder = holder, scale = scale, w = w, h = h + 70 })
+	local p = Html.panel(holder, { name = name, x = 0, y = 0, w = w, h = h, grad = grad, title = title })
+	image(p.Root, icon, { name = "BigIcon", x = -48, y = -70, w = 216, h = 216, rot = -14, z = 5 })
+	local close = Html.closeX(p.Header, { x = w - 12 - 92, y = 10 })
+	p.Holder = holder
+	p.CloseButton = close
+	return p
 end
 
 local function hidePanel()
@@ -208,14 +158,11 @@ local function hidePanel()
 	local p = openPanel
 	openPanel = nil
 	ContextActionService:UnbindAction("DailyRewardClose")
-	local scale = p:FindFirstChildOfClass("UIScale")
-	if scale then
-		TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.85 }):Play()
-	end
-	TweenService:Create(dim, TweenInfo.new(0.12), { BackgroundTransparency = 1 }):Play()
+	Motion.tween(p.Scale, 0.12, { Scale = 0.85 }, "In")
+	Motion.tween(dim, 0.12, { BackgroundTransparency = 1 })
 	task.delay(0.13, function()
 		if openPanel ~= p then
-			p.Visible = false
+			p:Close()
 			if not openPanel then
 				dim.Visible = false
 			end
@@ -223,22 +170,18 @@ local function hidePanel()
 	end)
 end
 
-local function showPanel(p: Frame)
+local function showPanel(p: any)
 	if openPanel == p then
 		return
 	end
 	if openPanel then
-		openPanel.Visible = false
+		openPanel:Close()
 	end
 	openPanel = p
-	p.Visible, dim.Visible = true, true
+	dim.Visible = true
 	dim.BackgroundTransparency = 1
-	TweenService:Create(dim, TweenInfo.new(0.2), { BackgroundTransparency = 0.45 }):Play()
-	local scale = p:FindFirstChildOfClass("UIScale")
-	if scale then
-		scale.Scale = 0.8
-		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-	end
+	Motion.tween(dim, 0.2, { BackgroundTransparency = 0.45 })
+	p:Open()
 	SoundService:PlayLocalSound(openSound)
 	ContextActionService:BindActionAtPriority("DailyRewardClose", function(_, inputState)
 		if inputState == Enum.UserInputState.Begin then
@@ -248,46 +191,81 @@ local function showPanel(p: Frame)
 		return Enum.ContextActionResult.Pass
 	end, false, 3150, Enum.KeyCode.Escape, Enum.KeyCode.ButtonB)
 end
+dim.Activated:Connect(hidePanel)
 
 ---------------------------------------------------------------- daily panel
-local daily, dailyClose = panelShell("Daily", Vector2.new(520, 236), "🎁  DAILY REWARDS", GRAD.Gold)
-dailyClose.Activated:Connect(hidePanel)
-local streakText = label(daily, "", FONT_BODY, 12, C.Muted)
-streakText.Position, streakText.Size = UDim2.fromOffset(0, 38), UDim2.new(1, 0, 0, 16)
-local cardRow = frame(daily, UDim2.new(1, -24, 0, 112), UDim2.fromOffset(12, 58), nil, 1)
-local rowLayout = Instance.new("UIListLayout")
-rowLayout.FillDirection = Enum.FillDirection.Horizontal
-rowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-rowLayout.Padding = UDim.new(0, 6)
-rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
-rowLayout.Parent = cardRow
-type Card = { frame: Frame, grad: UIGradient, stroke: UIStroke, check: TextLabel, dayText: TextLabel, scale: UIScale }
+local DW, DH = 1260, 720
+local daily = makePanel("DailyReward", DW, DH, G.Orange, "Daily Rewards!", IMG.gift)
+daily.CloseButton.Activated:Connect(hidePanel)
+local dBody = daily.Body -- 1248 x 600
+
+local streakLabel = Html.label(dBody, { text = "", ts = 30, stroke = 7, x = 36, y = 16, w = 600, h = 40, ax = "Left", rich = true })
+Html.label(dBody, {
+	text = "A new reward every 24 hours. Miss a day and you start again at Day 1!", ts = 19, font = "Body", color = C.Muted,
+	x = 560, y = 20, w = 652, h = 34, ax = "Right",
+})
+
+type Card = {
+	root: Frame, face: Frame, scale: UIScale, band: TextLabel, check: Frame, shade: Frame,
+	glow: ImageLabel, rays: ImageLabel, icon: ImageLabel, extras: { GuiObject },
+}
 local cards: { Card } = {}
+local CARD_W, BIG_W, CARD_H, GAP = 144, 228, 336, 14
+local cardX = (1248 - (6 * CARD_W + BIG_W + 6 * GAP)) / 2
 for day, prize in RewardData.Days do
 	local big = day == 7
-	local f = frame(cardRow, UDim2.fromOffset(if big then 82 else 62, 112), UDim2.new(), C.White)
-	f.LayoutOrder = day
-	corner(f, 10)
-	local s = stroke(f, 2)
-	local g = gradient(f, GRAD.Strip)
-	local dayText = label(f, `DAY {day}`, FONT_TITLE, 11)
-	dayText.Position, dayText.Size = UDim2.fromOffset(0, 4), UDim2.new(1, 0, 0, 14)
-	local icon = label(f, RewardData.Icon(prize), FONT_TITLE, if big then 34 else 28)
-	icon.Position, icon.Size = UDim2.fromOffset(0, 20), UDim2.new(1, 0, 0, 40)
-	local desc = label(f, RewardData.Describe(prize):gsub(" %+ ", "\n+ "), FONT_BODY, 9)
-	desc.Position, desc.Size = UDim2.fromOffset(2, 62), UDim2.new(1, -4, 0, 46)
-	desc.TextWrapped = true
-	desc.TextYAlignment = Enum.TextYAlignment.Top
-	local check = label(f, "✔", FONT_TITLE, 36, C.Ok)
-	check.Size = UDim2.fromScale(1, 1)
-	check.Visible = false
-	local scale = Instance.new("UIScale")
-	scale.Parent = f
-	table.insert(cards, { frame = f, grad = g, stroke = s, check = check, dayText = dayText, scale = scale })
+	local w = if big then BIG_W else CARD_W
+	local cardRoot = Html.make("Frame", dBody, { Name = "Day" .. day, Position = UDim2.fromOffset(cardX + w / 2, 70 + CARD_H / 2), AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(w, CARD_H) })
+	cardX += w + GAP
+	local scale = Html.make("UIScale", cardRoot)
+	local glow = image(cardRoot, IMG.glow, { name = "Glow", x = w / 2, y = CARD_H / 2, w = w + 150, h = CARD_H + 150, anchor = Vector2.new(0.5, 0.5), color = C.Gold, alpha = 0.25, z = 0 })
+	glow.Visible = false
+	Html.box(cardRoot, { name = "Shadow", y = 6, w = w, h = CARD_H, bg = INK, r = 12, z = 1 })
+	local face = Html.box(cardRoot, { name = "Face", w = w, h = CARD_H, grad = G.Neutral, r = 12, z = 2 })
+	local clip = Html.make("Frame", face, { Name = "Clip", Position = UDim2.fromOffset(5, 5), Size = UDim2.new(1, -10, 1, -10), ClipsDescendants = true, ZIndex = 2 })
+	local studs = Html.studs(clip, 8)
+	studs.ImageTransparency = 0.55
+	Html.gloss(clip, w - 10, CARD_H - 10, { 60, 110, 132, 160, 0.18 }, 0.18, 8).ZIndex = 2
+	Html.box(clip, { name = "Band", w = w - 10, h = 48, bg = INK, alpha = 0.32, z = 3 })
+	local band = Html.label(face, { name = "DayText", text = `DAY {day}`, ts = 26, stroke = 6, x = 0, y = 7, w = w, h = 46, z = 6 })
+	local rays = image(face, Icons.fx_rays, { name = "Rays", x = w / 2, y = 140, w = 230, h = 230, anchor = Vector2.new(0.5, 0.5), color = Color3.fromHex("FFF4B0"), alpha = 0.35, z = 3 })
+	rays.Visible = false
+	local icon
+	local extras = {} -- prize details hidden once the day is claimed
+	if big then
+		icon = image(face, Icons.pets, { name = "Icon", x = w / 2, y = 136, w = 150, h = 150, anchor = Vector2.new(0.5, 0.5), z = 4 })
+		image(face, Icons.star, { name = "Star", x = w - 62, y = 58, w = 56, h = 56, rot = 12, z = 5 })
+		Html.label(face, { name = "Amount", text = "RARE PET", ts = 32, font = "Num", stroke = 7, x = 0, y = 218, w = w, h = 40, z = 6 })
+		Html.label(face, { name = "Extra", text = "+ " .. money(prize.cash or 0), ts = 26, font = "Num", color = C.Cash, stroke = 6, x = 0, y = 256, w = w, h = 32, z = 6 })
+	else
+		icon = image(face, Icons[RewardData.Icon(prize)], { name = "Icon", x = w / 2, y = 136, w = 112, h = 112, anchor = Vector2.new(0.5, 0.5), z = 4 })
+		local amount = if prize.cash then money(prize.cash) else `x{prize.capsules or 0}`
+		Html.label(face, { name = "Amount", text = amount, ts = 36, font = "Num", color = if prize.cash then C.Cash else C.White, stroke = 7, x = 0, y = 204, w = w, h = 44, z = 6 })
+		if prize.capsules then
+			table.insert(extras, Html.label(face, { name = "What", text = if prize.capsules == 1 then "Capsule" else "Capsules", ts = 18, stroke = 4, x = 0, y = 244, w = w, h = 22, z = 6 }))
+		end
+		if prize.spins then
+			local chip = Html.box(face, { name = "SpinChip", x = 12, y = 272, w = w - 24, h = 40, bg = INK, alpha = 0.45, r = 20, z = 5 })
+			table.insert(extras, chip)
+			image(chip, IMG.wheel, { x = 6, y = 3, w = 34, h = 34, z = 6 })
+			Html.label(chip, { text = `+{prize.spins} Spin`, ts = 18, stroke = 4, x = 40, y = 0, w = w - 24 - 46, h = 40, z = 6 })
+		end
+	end
+	local shade = Html.box(face, { name = "Shade", w = w, h = CARD_H, bg = Color3.new(0, 0, 0), alpha = 0.4, r = 12, z = 7 })
+	shade.Visible = false
+	local check = Html.make("Frame", face, { Name = "Claimed", Size = UDim2.fromScale(1, 1), ZIndex = 8, Visible = false })
+	image(check, Icons.check, { x = w / 2, y = 136, w = 104, h = 104, anchor = Vector2.new(0.5, 0.5), z = 8 })
+	local stamp = Html.box(check, { name = "Stamp", x = 10, y = 206, w = w - 20, h = 42, grad = G.GreenB, r = 21, b = 4, bc = INK2, z = 8 })
+	Html.label(stamp, { text = "CLAIMED", ts = 20, stroke = 5, z = 9 })
+	Html.box(face, { name = "Border", w = w, h = CARD_H, r = 12, b = 5, bc = INK2, z = 9 })
+	table.insert(cards, { root = cardRoot, face = face, scale = scale, band = band, check = check, shade = shade, glow = glow, rays = rays, icon = icon, extras = extras })
 end
-local claimButton, claimLabel, claimGrad = button(daily, "CLAIM", GRAD.Green, UDim2.fromOffset(180, 36), 16)
-claimButton.AnchorPoint = Vector2.new(0.5, 1)
-claimButton.Position = UDim2.new(0.5, 0, 1, -12)
+
+local claim = Html.plate(dBody, {
+	name = "Claim", x = (1248 - 460) / 2, y = 446, w = 460, h = 104, grad = G.Green, b = 5, r = 10, sh = 6, hi = 5, lo = 8,
+	text = "CLAIM!", ts = 46, stroke = 9, press = 5, pressScale = 0.97,
+})
+local claimHint = Html.label(dBody, { text = "", ts = 19, font = "Body", color = C.Muted, x = 0, y = 562, w = 1248, h = 28 })
 
 local function refreshDaily()
 	if not state then
@@ -295,110 +273,122 @@ local function refreshDaily()
 	end
 	local d = state.daily
 	local claimed = d.claimedDay or 0
+	local wait = math.max(0, (d.nextAt or 0) - serverNow())
 	for day, card in cards do
 		local done = day <= claimed and not d.streakLost and not (d.ready and d.nextDay == 1)
 		local today = day == d.nextDay
-		setGradient(card.grad, if today and d.ready then GRAD.Gold elseif done then GRAD.Green elseif day == 7 then GRAD.Purple else GRAD.Strip)
+		local grad = if done then G.GreenB elseif today and d.ready then G.Gold elseif today then G.Blue elseif day == 7 then G.Purple else G.Neutral
+		Html.grad(card.face, grad[1], grad[2])
 		card.check.Visible = done
-		card.stroke.Color = if today then C.White else C.Outline
-		card.stroke.Thickness = if today then 3 else 2
+		for _, e in card.extras do
+			e.Visible = not done
+		end
+		card.shade.Visible = done or (not today and day ~= 7)
+		card.shade.BackgroundTransparency = if done then 0.45 else 0.72
+		card.glow.Visible = today and d.ready
+		card.rays.Visible = (today and d.ready) or (day == 7 and not done)
+		-- the next card counts down in its own band
+		card.band.Text = if today and d.ready then "TODAY!" elseif today then clockText(wait) else `DAY {day}`
+		card.band.TextColor3 = if today and not d.ready then C.GoldLight else C.White
+		if not (today and d.ready) then
+			card.scale.Scale = 1
+		end
 	end
+	local streak = if d.streakLost or (d.ready and d.nextDay == 1) then 0 else claimed
+	streakLabel.Text = `Streak: <font color="#FFD23C">{streak} day{if streak == 1 then "" else "s"}</font>`
 	if d.ready then
-		streakText.Text = if d.streakLost then "You missed a day... the streak starts again at Day 1!" else `Day {d.nextDay} reward is ready!`
-		claimLabel.Text = "CLAIM"
-		setGradient(claimGrad, GRAD.Green)
-		claimButton.Active = true
+		claim:SetText("CLAIM!")
+		claim:SetGrad(G.Green)
+		claim:SetEnabled(true)
+		claimHint.Text = if d.streakLost then "You missed a day, so the streak starts again at Day 1." else `Day {d.nextDay} is ready, claim it now!`
+		claimHint.TextColor3 = if d.streakLost then C.Warn else C.Muted
 	else
-		streakText.Text = `Streak: {claimed} day{if claimed == 1 then "" else "s"}  •  come back every day, don't break it!`
-		claimLabel.Text = "NEXT IN " .. clockText(d.nextAt - serverNow())
-		setGradient(claimGrad, GRAD.Grey)
-		claimButton.Active = false
+		claim:SetText("Next in " .. clockText(wait))
+		claim:SetGrad(G.Grey)
+		claim:SetEnabled(false)
+		claimHint.Text = "Come back when the timer ends to keep your streak going."
+		claimHint.TextColor3 = C.Muted
 	end
 end
-claimButton.Activated:Connect(function()
+claim.Activated:Connect(function()
 	if state and state.daily.ready then
 		RequestRemote:FireServer("claim")
 	end
 end)
 
 ---------------------------------------------------------------- wheel panel
-local wheelPanel, wheelClose = panelShell("Wheel", Vector2.new(540, 286), "🎡  LUCKY WHEEL", GRAD.Purple)
-wheelClose.Activated:Connect(hidePanel)
-local WHEEL = 230
-local wheelHolder = frame(wheelPanel, UDim2.fromOffset(WHEEL, WHEEL), UDim2.fromOffset(18, 44), nil, 1)
-local rim = frame(wheelHolder, UDim2.new(1, 10, 1, 10), UDim2.fromOffset(-5, -5), C.Gold)
-corner(rim, UDim.new(0.5, 0))
-stroke(rim, 3)
-local disc = Instance.new("CanvasGroup") -- circular mask for the segment rays
-disc.Name = "Disc"
-disc.Size = UDim2.fromScale(1, 1)
-disc.BackgroundColor3 = C.Dark
-disc.Parent = wheelHolder
-corner(disc, UDim.new(0.5, 0))
+local WW, WH = 1260, 760
+local wheelPanel = makePanel("LuckyWheel", WW, WH, G.Purple, "Lucky Wheel!", IMG.wheel)
+wheelPanel.CloseButton.Activated:Connect(hidePanel)
+local wBody = wheelPanel.Body -- 1248 x 640
+
+local SIZE, DISC = 600, 528
 local SEGMENTS = #RewardData.Wheel
 local STEP = 360 / SEGMENTS
-local RAYS = 14
+local wheelArea = Html.make("Frame", wBody, { Name = "Wheel", Position = UDim2.fromOffset(40, 20), Size = UDim2.fromOffset(SIZE, SIZE), ZIndex = 3 })
+local halo = image(wheelArea, IMG.glow, { name = "Halo", x = SIZE / 2, y = SIZE / 2, w = SIZE + 120, h = SIZE + 120, anchor = Vector2.new(0.5, 0.5), color = Color3.fromHex("C58BFF"), alpha = 0.55, z = 3 })
+circle(wheelArea, { name = "Shadow", x = 0, y = 10, w = SIZE, h = SIZE, bg = INK, z = 3 })
+local rim = circle(wheelArea, { name = "Rim", w = SIZE, h = SIZE, grad = { "FFE066", "E0961C" }, z = 4 })
+Html.border(rim, 8, INK2)
+local bulbs = {}
+for i = 1, 16 do
+	local a = math.rad((i - 1) * 22.5)
+	local r = SIZE / 2 - 18
+	local b = circle(wheelArea, {
+		name = "Bulb" .. i, x = SIZE / 2 + math.sin(a) * r, y = SIZE / 2 - math.cos(a) * r, w = 20, h = 20,
+		anchor = Vector2.new(0.5, 0.5), bg = "FFFFFF", z = 5,
+	})
+	Html.border(b, 3, INK2)
+	table.insert(bulbs, b)
+end
+circle(wheelArea, { name = "DiscBack", x = SIZE / 2, y = SIZE / 2, w = DISC + 12, h = DISC + 12, anchor = Vector2.new(0.5, 0.5), bg = INK2, z = 5 })
+local disc = Html.make("Frame", wheelArea, {
+	Name = "Disc", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(DISC, DISC), ZIndex = 6,
+})
 for i, segment in RewardData.Wheel do
-	local start = (i - 1) * STEP
-	for r = 0, RAYS - 1 do
-		local angle = start + (r + 0.5) * STEP / RAYS
-		local ray = frame(disc, UDim2.fromOffset(WHEEL * 0.075, WHEEL), UDim2.fromScale(0.5, 0.5), nil, 1)
-		ray.AnchorPoint = Vector2.new(0.5, 0.5)
-		ray.Rotation = angle
-		local fill = frame(ray, UDim2.fromScale(1, 0.5), UDim2.new(), segment.color)
-		fill.BorderSizePixel = 0
-	end
-	-- divider + label (rotated containers spin around the disc centre)
-	local divider = frame(disc, UDim2.fromOffset(2, WHEEL), UDim2.fromScale(0.5, 0.5), nil, 1)
-	divider.AnchorPoint, divider.Rotation = Vector2.new(0.5, 0.5), start
-	frame(divider, UDim2.fromScale(1, 0.5), UDim2.new(), C.Outline)
-	local holder = frame(disc, UDim2.fromOffset(WHEEL, WHEEL), UDim2.fromScale(0.5, 0.5), nil, 1)
-	holder.AnchorPoint, holder.Rotation = Vector2.new(0.5, 0.5), start + STEP / 2
-	local icon = label(holder, segment.icon, FONT_TITLE, 20)
-	icon.Position, icon.Size = UDim2.new(0.5, -20, 0, 10), UDim2.fromOffset(40, 24)
-	local text = label(holder, segment.label, FONT_TITLE, 9)
-	text.Position, text.Size = UDim2.new(0.5, -30, 0, 34), UDim2.fromOffset(60, 22)
-	text.TextWrapped = true
+	-- the wedge image is a 45-degree slice centred on "up": rotate it onto its segment
+	image(disc, IMG.wedge, { name = "Wedge" .. i, x = 0, y = 0, w = DISC, h = DISC, rot = (i - 0.5) * STEP, color = segment.color, z = 6 })
+	local divider = Html.make("Frame", disc, { Name = "Divider" .. i, Size = UDim2.fromOffset(DISC, DISC), Rotation = (i - 1) * STEP, ZIndex = 7 })
+	Html.box(divider, { x = DISC / 2 - 3, y = 0, w = 6, h = DISC / 2, bg = INK2, z = 7 })
+	local angle = (i - 0.5) * STEP
+	local holder = Html.make("Frame", disc, { Name = "Prize" .. i, Size = UDim2.fromOffset(DISC, DISC), Rotation = angle, ZIndex = 8 })
+	-- bottom half: turn icon and text round so they read upright when the wheel is at rest
+	local flip = if angle > 90 and angle < 270 then 180 else 0
+	image(holder, Icons[segment.icon] or "", { x = DISC / 2, y = 82, w = 86, h = 86, anchor = Vector2.new(0.5, 0.5), rot = flip, z = 8 })
+	Html.label(holder, { text = segment.label, ts = if #segment.label > 5 then 19 else 27, font = "Num", stroke = 6, x = DISC / 2 - 60, y = 128, w = 120, h = 32, rot = flip, z = 8 })
 end
-local hub = frame(wheelHolder, UDim2.fromOffset(40, 40), UDim2.fromScale(0.5, 0.5), C.White)
-hub.AnchorPoint = Vector2.new(0.5, 0.5)
-corner(hub, UDim.new(0.5, 0))
-stroke(hub, 3)
-gradient(hub, GRAD.Gold)
-local hubStar = label(hub, "★", FONT_TITLE, 20)
-hubStar.Size = UDim2.fromScale(1, 1)
-local pointer = label(wheelHolder, "▼", FONT_TITLE, 34, C.Badge)
-pointer.AnchorPoint = Vector2.new(0.5, 0.5)
-pointer.Position, pointer.Size = UDim2.new(0.5, 0, 0, -6), UDim2.fromOffset(40, 36)
-pointer.ZIndex = 5
-local pointerStroke = pointer:FindFirstChildOfClass("UIStroke")
-if pointerStroke then
-	pointerStroke.Thickness = 3
-end
+local hub = circle(wheelArea, { name = "Hub", x = SIZE / 2, y = SIZE / 2, w = 132, h = 132, anchor = Vector2.new(0.5, 0.5), grad = { "FFE066", "F0AA1C" }, z = 10 })
+Html.border(hub, 7, INK2)
+Html.studs(hub, UDim.new(0.5, 0)).ImageTransparency = 0.6
+image(hub, Icons.star, { x = 66, y = 64, w = 84, h = 84, anchor = Vector2.new(0.5, 0.5), z = 11 })
+local pointer = image(wheelArea, IMG.pointer, { name = "Pointer", x = SIZE / 2, y = -14, w = 84, h = 105, anchor = Vector2.new(0.5, 0), z = 12 })
+local resultPill = Html.box(wheelArea, { name = "Result", x = SIZE / 2, y = SIZE - 70, w = 460, h = 70, anchor = Vector2.new(0.5, 0), grad = G.Gold, r = 12, b = 5, bc = INK2, z = 13 })
+resultPill.Visible = false
+local resultScale = Html.make("UIScale", resultPill)
+local resultText = Html.label(resultPill, { text = "", ts = 28, stroke = 6, x = 10, y = 0, w = 440, h = 70, z = 14 })
 
--- odds list
-local odds = frame(wheelPanel, UDim2.fromOffset(250, 160), UDim2.fromOffset(276, 42), nil, 1)
-local oddsTitle = label(odds, "PRIZES & ODDS", FONT_TITLE, 12, C.Gold, Enum.TextXAlignment.Left)
-oddsTitle.Size = UDim2.new(1, 0, 0, 16)
+-- right column: prize list, spins, button
+local RX, RW = 690, 520
+Html.label(wBody, { text = "PRIZES", ts = 30, stroke = 7, color = C.Gold, x = RX, y = 18, w = RW, h = 38, ax = "Left" })
+Html.label(wBody, { text = "CHANCE", ts = 20, stroke = 5, color = C.Muted, x = RX, y = 24, w = RW - 16, h = 30, ax = "Right" })
 local total = RewardData.TotalWeight()
 for i, segment in RewardData.Wheel do
-	local y = 18 + (i - 1) * 17
-	local sw = frame(odds, UDim2.fromOffset(12, 12), UDim2.fromOffset(0, y + 2), segment.color)
-	corner(sw, 3)
-	stroke(sw, 1.5)
-	local name = label(odds, `{segment.icon} {segment.label}`, FONT_BODY, 11, C.White, Enum.TextXAlignment.Left)
-	name.Position, name.Size = UDim2.fromOffset(18, y), UDim2.fromOffset(170, 16)
-	local pct = label(odds, string.format("%g%%", math.floor(segment.weight / total * 1000 + 0.5) / 10), FONT_NUM, 12, C.Gold, Enum.TextXAlignment.Right)
-	pct.Position, pct.Size = UDim2.fromOffset(180, y), UDim2.fromOffset(66, 16)
+	local row = Html.box(wBody, { name = "Odds" .. i, x = RX, y = 62 + (i - 1) * 50, w = RW, h = 44, bg = "26272B", alpha = 0.95, r = 8, b = 3, bc = INK2 })
+	local sw = Html.box(row, { name = "Swatch", x = 3, y = 3, w = 12, h = 38, bg = segment.color, z = 2 })
+	Html.corner(sw, 4)
+	image(row, Icons[segment.icon] or "", { x = 24, y = 2, w = 40, h = 40, z = 2 })
+	Html.label(row, { text = segment.name, ts = 21, stroke = 5, x = 74, y = 0, w = 300, h = 44, ax = "Left", z = 2 })
+	local pct = math.floor(segment.weight / total * 1000 + 0.5) / 10
+	Html.label(row, { text = string.format("%g%%", pct), ts = 24, font = "Num", stroke = 5, color = if pct <= 6 then C.Gold else C.White, x = RW - 130, y = 0, w = 114, h = 44, ax = "Right", z = 2 })
 end
-local spinsText = label(wheelPanel, "", FONT_BODY, 11, C.Muted, Enum.TextXAlignment.Left)
-spinsText.Position, spinsText.Size = UDim2.fromOffset(276, 196), UDim2.fromOffset(250, 30)
-spinsText.TextWrapped = true
-spinsText.RichText = true
-local spinButton, spinLabel, spinGrad = button(wheelPanel, "SPIN!", GRAD.Green, UDim2.fromOffset(200, 38), 18)
-spinButton.Position = UDim2.fromOffset(300, 234)
-local resultText = label(wheelPanel, "", FONT_TITLE, 13, C.Gold)
-resultText.Position, resultText.Size = UDim2.fromOffset(18, 268), UDim2.fromOffset(WHEEL, 16)
+local spinInfo = Html.box(wBody, { name = "SpinInfo", x = RX, y = 470, w = RW, h = 54, bg = INK, alpha = 0.45, r = 10 })
+image(spinInfo, IMG.wheel, { x = 8, y = 5, w = 44, h = 44 })
+local freeText = Html.label(spinInfo, { text = "", ts = 21, stroke = 5, x = 60, y = 0, w = 290, h = 54, ax = "Left", rich = true })
+local extraText = Html.label(spinInfo, { text = "", ts = 21, stroke = 5, x = 300, y = 0, w = RW - 316, h = 54, ax = "Right", rich = true })
+local spinButton = Html.plate(wBody, {
+	name = "Spin", x = RX, y = 536, w = RW, h = 96, grad = G.Green, b = 5, r = 10, sh = 6, hi = 5, lo = 8,
+	text = "SPIN!", ts = 44, stroke = 9, press = 5, pressScale = 0.97,
+})
 
 local function spinsAvailable(): number
 	if not state then
@@ -412,24 +402,37 @@ local function refreshWheel()
 		return
 	end
 	local w = state.wheel
-	local freeLine = if w.free then "<font color=\"#6AE454\">Free spin ready!</font>" else `Next free spin in {clockText(w.freeAt - serverNow())}`
-	spinsText.Text = `{freeLine}\nExtra spins: <font color="#FFD23C">{w.extra or 0}</font>  (earned from the daily streak)`
+	local wait = clockText((w.freeAt or 0) - serverNow())
+	freeText.Text = if w.free then `Free spin: <font color="#6AE454">READY!</font>` else `Free spin in <font color="#FFD23C">{wait}</font>`
+	extraText.Text = `Bonus spins: <font color="#FFD23C">{w.extra or 0}</font>`
 	local n = spinsAvailable()
 	if spinning then
-		spinLabel.Text = "..."
-		setGradient(spinGrad, GRAD.Grey)
+		spinButton:SetText("Spinning...")
+		spinButton:SetGrad(G.Grey)
+		spinButton:SetEnabled(false)
 	elseif n > 0 then
-		spinLabel.Text = if n > 1 then `SPIN! ({n})` else "SPIN!"
-		setGradient(spinGrad, GRAD.Green)
+		spinButton:SetText(if n > 1 then `SPIN! (x{n})` else "SPIN!")
+		spinButton:SetGrad(G.Green)
+		spinButton:SetEnabled(true)
 	else
-		spinLabel.Text = "NO SPINS"
-		setGradient(spinGrad, GRAD.Grey)
+		spinButton:SetText("Next in " .. wait)
+		spinButton:SetGrad(G.Grey)
+		spinButton:SetEnabled(false)
 	end
 end
+
+local function showResult(text: string, color: any)
+	resultText.Text = text
+	Html.grad(resultPill, color[1], color[2])
+	resultPill.Visible = true
+	resultScale.Scale = 0.4
+	Motion.tween(resultScale, 0.35, { Scale = 1 }, "Back")
+end
+
 spinButton.Activated:Connect(function()
 	if not spinning and spinsAvailable() > 0 then
 		spinning = true
-		resultText.Text = ""
+		resultPill.Visible = false
 		refreshWheel()
 		RequestRemote:FireServer("spin")
 		task.delay(4, function() -- no answer (busy/lag): unlock
@@ -451,18 +454,19 @@ local function playSpin(index: number, text: string, isBig: boolean)
 	local delta = ((target - startRot) % 360) + 360 * 5
 	local duration = 4.6
 	local t0 = os.clock()
-	local lastSegment = math.floor(startRot / STEP)
+	local lastSegment = math.floor((startRot + STEP / 2) / STEP)
 	local conn
+	-- Heartbeat, not RenderStepped: it also runs in Studio sessions without a renderer.
 	conn = RunService.Heartbeat:Connect(function()
 		local a = math.clamp((os.clock() - t0) / duration, 0, 1)
 		local eased = 1 - (1 - a) ^ 4 -- ease-out quart
 		local rot = startRot + delta * eased
 		disc.Rotation = rot
-		local seg = math.floor(rot / STEP)
+		local seg = math.floor((rot + STEP / 2) / STEP)
 		if seg ~= lastSegment then
 			lastSegment = seg
 			SoundService:PlayLocalSound(tickSound)
-			pointer.Rotation = -18
+			pointer.Rotation = -16
 			TweenService:Create(pointer, TweenInfo.new(0.12), { Rotation = 0 }):Play()
 		end
 		if a >= 1 then
@@ -470,100 +474,91 @@ local function playSpin(index: number, text: string, isBig: boolean)
 			disc:SetAttribute("Animating", false)
 			spinning = false
 			SoundService:PlayLocalSound(if isBig then bigWinSound else winSound)
-			resultText.Text = "You won: " .. text
-			local s = Instance.new("UIScale")
-			s.Scale = 1.4
-			s.Parent = resultText
-			TweenService:Create(s, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+			showResult("You won " .. text .. "!", if isBig then G.Purple else G.Gold)
 			refreshWheel()
 		end
 	end)
 end
 
----------------------------------------------------------------- HUD tiles
-local tiles: { [string]: { frame: Frame, dot: Frame } } = {}
+---------------------------------------------------------------- HUD buttons (either side of Travel)
+type Tile = { plate: any, status: TextLabel, dot: Frame, icon: ImageLabel }
+local tiles: { [string]: Tile } = {}
+local TILE_W, TILE_GAP = 214, 16
 local TILE_DEFS = {
-	{ id = "Daily", text = "Daily", icon = "🎁", pos = UDim2.fromOffset(8, 752), pair = GRAD.Gold, panel = daily },
-	{ id = "Spin", text = "Spin", icon = "🎡", pos = UDim2.fromOffset(152, 752), pair = GRAD.Pink, panel = wheelPanel },
+	{ id = "Daily", text = "Daily", img = IMG.gift, grad = G.Blue, side = -1, panel = daily },
+	{ id = "Spin", text = "Spin", img = IMG.wheel, grad = G.Purple, side = 1, panel = wheelPanel },
 }
 
 local function findHud(): Frame?
-	local root = player.PlayerGui:FindFirstChild("FreeAPet")
-	local hud = root and root:FindFirstChild("HUD", true)
+	local main = player.PlayerGui:FindFirstChild("FreeAPet")
+	local hud = main and main:FindFirstChild("HUD", true)
 	return if hud and hud:IsA("Frame") then hud else nil
 end
 
-local function makeTile(hud: Frame, def: any)
-	local template = hud:FindFirstChild("index") or hud:FindFirstChild("pets")
-	if not template then
-		return
+local function anchorButton(hud: Frame): GuiObject?
+	local travel = hud:FindFirstChild("TravelButton") -- BiomeTeleportClient's copy of Base
+	if travel and travel:IsA("GuiObject") then
+		return travel
 	end
-	local tile = template:Clone() :: Frame
-	tile.Name = "MIDAS_" .. def.id
-	tile.Position = def.pos
-	tile.Visible = true
-	for _, d in tile:GetDescendants() do
-		if d:IsA("LuaSourceContainer") then
-			d:Destroy()
-		end
-	end
-	local face = tile:FindFirstChild("Face", true)
-	local grad = face and face:FindFirstChildOfClass("UIGradient")
-	if grad then
-		grad.Color = ColorSequence.new(def.pair[1], def.pair[2])
-	end
-	local content = tile:FindFirstChild("Content", true)
-	if content then
-		local name = content:FindFirstChild("Name")
-		if name and name:IsA("TextLabel") then
-			name.Text = def.text
-		end
-		local lock = content:FindFirstChild("Lock")
-		if lock then
-			lock:Destroy()
-		end
-		local icon = content:FindFirstChild("Icon")
-		if icon and icon:IsA("ImageLabel") then
-			icon.Image = ""
-			local emoji = Instance.new("TextLabel")
-			emoji.Name = "Emoji"
-			emoji.BackgroundTransparency = 1
-			emoji.Size, emoji.Position = UDim2.fromOffset(128, 84), UDim2.fromOffset(0, 4)
-			emoji.Text, emoji.TextSize, emoji.FontFace = def.icon, 64, FONT_TITLE
-			emoji.Parent = content
-		end
-	end
-	local dot = Instance.new("Frame")
-	dot.Name = "Dot"
-	dot.Size, dot.Position = UDim2.fromOffset(34, 34), UDim2.fromOffset(102, -8)
-	dot.BackgroundColor3 = C.Badge
-	dot.ZIndex = 10
-	dot.Visible = false
-	corner(dot, UDim.new(0.5, 0))
-	stroke(dot, 4)
-	local mark = label(dot, "!", FONT_TITLE, 26)
-	mark.Size, mark.ZIndex = UDim2.fromScale(1, 1), 11
-	dot.Parent = tile
-	local hit = tile:FindFirstChild("Hit")
-	if hit and hit:IsA("GuiButton") then
-		hit.Activated:Connect(function()
-			if player:GetAttribute("InBattle") ~= true then
-				RequestRemote:FireServer("state")
-				showPanel(def.panel)
-			end
-		end)
-	end
-	tile.Parent = hud
-	tiles[def.id] = { frame = tile, dot = dot }
+	local base = hud:FindFirstChild("Base")
+	return if base and base:IsA("GuiObject") then base else nil
 end
 
-local function refreshDots()
-	local dailyTile, spinTile = tiles.Daily, tiles.Spin
-	if dailyTile then
-		dailyTile.dot.Visible = state ~= nil and state.daily.ready
+local function makeTile(hud: Frame, def: any)
+	local plate = Html.plate(hud, {
+		name = "MIDAS_" .. def.id, x = 0, y = 0, w = TILE_W, h = 84, grad = def.grad, b = 5, r = 8, sh = 6, hi = 5, lo = 8,
+		press = 5, pressScale = 0.97, hitY = 19,
+	})
+	plate.Root.ZIndex = 4
+	local icon = image(plate.Content, def.img, { name = "Icon", x = -18, y = -20, w = 104, h = 104, rot = -8, z = 7 })
+	Html.bob(icon, 2.4, 4)
+	Html.label(plate.Content, { name = "Name", text = def.text, ts = 32, stroke = 7, x = 86, y = 5, w = TILE_W - 96, h = 40, z = 7 })
+	local status = Html.label(plate.Content, { name = "Status", text = "", ts = 24, font = "Num", stroke = 6, x = 86, y = 41, w = TILE_W - 96, h = 32, z = 7 })
+	local dot = circle(plate.Root, { name = "Dot", x = TILE_W - 14, y = -12, w = 34, h = 34, anchor = Vector2.new(0.5, 0), bg = C.Badge, z = 30 })
+	Html.border(dot, 4, INK2)
+	Html.label(dot, { text = "!", ts = 24, stroke = 5, z = 31 })
+	dot.Visible = false
+	plate.Activated:Connect(function()
+		if player:GetAttribute("InBattle") ~= true then
+			RequestRemote:FireServer("state")
+			showPanel(def.panel)
+		end
+	end)
+	tiles[def.id] = { plate = plate, status = status, dot = dot, icon = icon }
+end
+
+local function placeTiles(hud: Frame)
+	local anchor = anchorButton(hud)
+	for _, def in TILE_DEFS do
+		local t = tiles[def.id]
+		if t then
+			local r = t.plate.Root
+			if anchor then
+				local p, w = anchor.Position, anchor.Size.X.Offset
+				local dx = if def.side < 0 then -TILE_GAP - TILE_W else w + TILE_GAP
+				r.Position = p + UDim2.fromOffset(dx, 0)
+				r.Visible = anchor.Visible or (anchor.Name == "Base" and hud:FindFirstChild("TravelButton") ~= nil)
+			else
+				r.Position = UDim2.fromOffset(800 + (if def.side < 0 then -TILE_GAP - TILE_W else 320 + TILE_GAP), 22)
+			end
+		end
 	end
-	if spinTile then
-		spinTile.dot.Visible = spinsAvailable() > 0
+end
+
+local function refreshTiles()
+	local d = tiles.Daily
+	if d and state then
+		local ready = state.daily.ready
+		d.dot.Visible = ready
+		d.status.Text = if ready then "READY!" else clockText((state.daily.nextAt or 0) - serverNow())
+		d.status.TextColor3 = if ready then C.GoldLight else C.White
+	end
+	local s = tiles.Spin
+	if s and state then
+		local n = spinsAvailable()
+		s.dot.Visible = n > 0
+		s.status.Text = if n > 1 then `READY! x{n}` elseif n == 1 then "READY!" else clockText((state.wheel.freeAt or 0) - serverNow())
+		s.status.TextColor3 = if n > 0 then C.GoldLight else C.White
 	end
 end
 
@@ -573,48 +568,65 @@ task.spawn(function()
 		if hud then
 			for _, def in TILE_DEFS do
 				local t = tiles[def.id]
-				if not t or t.frame.Parent ~= hud then
+				if not t or t.plate.Root.Parent ~= hud then
 					if t then
-						t.frame:Destroy()
+						t.plate.Root:Destroy()
 					end
 					makeTile(hud, def)
 				end
 			end
-			refreshDots()
+			placeTiles(hud)
 		end
-		task.wait(1)
+		task.wait(0.25)
 	end
 end)
 
--- live timers / pulsing dots
+---------------------------------------------------------------- live timers / animation
 local pulse = 0
+local lastSecond = -1
 RunService.Heartbeat:Connect(function(dt)
 	pulse += dt
-	if openPanel == daily then
-		refreshDaily()
-		local d = state and state.daily
-		if d and d.ready then
-			local card = cards[d.nextDay]
-			if card then
-				card.scale.Scale = 1 + math.sin(pulse * 5) * 0.04
-			end
+	local second = math.floor(serverNow())
+	if second ~= lastSecond then
+		lastSecond = second
+		refreshTiles()
+		if openPanel == daily then
+			refreshDaily()
+		elseif openPanel == wheelPanel then
+			refreshWheel()
 		end
-	elseif openPanel == wheelPanel and math.floor(pulse * 2) ~= math.floor((pulse - dt) * 2) then
-		refreshWheel()
+	end
+	if openPanel == daily and state and state.daily.ready then
+		local card = cards[state.daily.nextDay]
+		if card then
+			card.scale.Scale = 1 + math.sin(pulse * 5) * 0.035
+			card.rays.Rotation = (pulse * 30) % 360
+		end
+	end
+	if openPanel == daily then
+		cards[7].rays.Rotation = (pulse * 20) % 360
+	end
+	if openPanel == wheelPanel then
+		local on = math.floor(pulse * (if spinning then 8 else 2)) % 2
+		for i, b in bulbs do
+			b.BackgroundColor3 = if i % 2 == on then Color3.fromHex("FFF7C2") else Color3.fromHex("FF9A3C")
+		end
+		halo.Rotation = (pulse * 10) % 360
 	end
 	for _, t in tiles do
 		if t.dot.Visible then
-			t.dot.Size = UDim2.fromOffset(34 + math.sin(pulse * 6) * 3, 34 + math.sin(pulse * 6) * 3)
+			local k = 34 + math.sin(pulse * 6) * 3
+			t.dot.Size = UDim2.fromOffset(k, k)
 		end
 	end
 	-- the free spin / daily reward timer can run out while playing
 	if state then
 		local n = serverNow()
-		if not state.daily.ready and state.daily.nextAt > 0 and n >= state.daily.nextAt then
+		if not state.daily.ready and (state.daily.nextAt or 0) > 0 and n >= state.daily.nextAt then
 			state.daily.ready = true
 			RequestRemote:FireServer("state")
 		end
-		if not state.wheel.free and state.wheel.freeAt > 0 and n >= state.wheel.freeAt then
+		if not state.wheel.free and (state.wheel.freeAt or 0) > 0 and n >= state.wheel.freeAt then
 			state.wheel.free = true
 			RequestRemote:FireServer("state")
 		end
@@ -628,6 +640,12 @@ player:GetAttributeChangedSignal("InBattle"):Connect(function()
 end)
 
 ---------------------------------------------------------------- remotes
+local function popupOpen(): boolean
+	local backdrop = player.PlayerGui:FindFirstChild("FreeAPetPopupsBackdrop")
+	local d = backdrop and backdrop:FindFirstChild("Dim")
+	return d ~= nil and d:IsA("GuiObject") and d.Visible
+end
+
 local poppedOnJoin = false
 StateRemote.OnClientEvent:Connect(function(view)
 	if typeof(view) ~= "table" or typeof(view.daily) ~= "table" or typeof(view.wheel) ~= "table" then
@@ -636,11 +654,17 @@ StateRemote.OnClientEvent:Connect(function(view)
 	state, stateAt = view, os.clock()
 	refreshDaily()
 	refreshWheel()
-	refreshDots()
+	refreshTiles()
 	if not poppedOnJoin then
 		poppedOnJoin = true
 		if view.daily.ready then
-			task.delay(3, function() -- let the HUD and the join toasts settle first
+			task.spawn(function()
+				task.wait(3) -- let the HUD and the join toasts settle first
+				local t0 = os.clock()
+				while popupOpen() and os.clock() - t0 < 30 do -- e.g. "Welcome back!"
+					task.wait(0.5)
+				end
+				task.wait(0.4)
 				if state.daily.ready and not openPanel and player:GetAttribute("InBattle") ~= true then
 					showPanel(daily)
 				end
@@ -656,7 +680,7 @@ ResultRemote.OnClientEvent:Connect(function(result)
 	if result.kind == "daily" and result.ok then
 		local card = cards[result.day]
 		if card then
-			card.scale.Scale = 1.25
+			card.scale.Scale = 1.2
 			TweenService:Create(card.scale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 		end
 		SoundService:PlayLocalSound(if result.given and result.given.pet then bigWinSound else winSound)
@@ -665,13 +689,14 @@ ResultRemote.OnClientEvent:Connect(function(result)
 			if openPanel ~= wheelPanel then
 				showPanel(wheelPanel)
 			end
-			playSpin(result.index, result.text or RewardData.Wheel[result.index].label, result.given and result.given.pet ~= nil)
+			playSpin(result.index, result.text or RewardData.Wheel[result.index].name, result.given and result.given.pet ~= nil)
 		elseif disc:GetAttribute("Animating") ~= true then
 			spinning = false
-			resultText.Text = if result.reason == "BUSY" then "Busy, try again in a moment" else "No spins left"
+			showResult(if result.reason == "BUSY" then "Busy, try again in a moment" else "No spins left", G.Grey)
 			refreshWheel()
 		end
 	end
 end)
 
+fit()
 RequestRemote:FireServer("state")

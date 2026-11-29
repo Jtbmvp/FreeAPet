@@ -30,23 +30,24 @@ RewardData.Days = {
 
 export type Segment = {
 	id: string,
-	label: string,
-	icon: string,
+	label: string, -- short text on the wheel
+	name: string, -- text in the odds list
+	icon: string, -- HudImages key
 	color: Color3,
 	weight: number, -- relative odds (they add up to 100, so weight = %)
 	prize: Prize,
 }
 
--- Clockwise from the top, 45 degrees each.
+-- Clockwise from the top, 45 degrees each. icon = key in Shared.Config.HudImages.
 RewardData.Wheel = {
-	{ id = "cash50", label = "$50", icon = "💵", color = Color3.fromHex("5FBF10"), weight = 25, prize = { cash = 50 } },
-	{ id = "capsule1", label = "1 Capsule", icon = "🔮", color = Color3.fromHex("3A9CF5"), weight = 18, prize = { capsules = 1 } },
-	{ id = "cash150", label = "$150", icon = "💵", color = Color3.fromHex("44B944"), weight = 20, prize = { cash = 150 } },
-	{ id = "petCommon", label = "Common Pet", icon = "🐾", color = Color3.fromHex("8C8D91"), weight = 10, prize = { pet = "Common" } },
-	{ id = "cash400", label = "$400", icon = "💰", color = Color3.fromHex("F7962B"), weight = 10, prize = { cash = 400 } },
-	{ id = "capsule3", label = "3 Capsules", icon = "🔮", color = Color3.fromHex("2787E0"), weight = 8, prize = { capsules = 3 } },
-	{ id = "petUncommon", label = "Uncommon Pet", icon = "🐾", color = Color3.fromHex("A06CF0"), weight = 6, prize = { pet = "Uncommon" } },
-	{ id = "petRare", label = "RARE PET", icon = "⭐", color = Color3.fromHex("F0AA1C"), weight = 3, prize = { pet = "Rare" } },
+	{ id = "cash50", label = "$50", name = "$50 Cash", icon = "cash", color = Color3.fromHex("62D650"), weight = 25, prize = { cash = 50 } },
+	{ id = "capsule1", label = "x1", name = "1 Capsule", icon = "capsule", color = Color3.fromHex("3A9CF5"), weight = 18, prize = { capsules = 1 } },
+	{ id = "cash150", label = "$150", name = "$150 Cash", icon = "cash", color = Color3.fromHex("FFD23C"), weight = 20, prize = { cash = 150 } },
+	{ id = "petCommon", label = "Common", name = "Common Pet", icon = "pets", color = Color3.fromHex("22D0DC"), weight = 10, prize = { pet = "Common" } },
+	{ id = "cash400", label = "$400", name = "$400 Cash", icon = "cash", color = Color3.fromHex("FF8A3C"), weight = 10, prize = { cash = 400 } },
+	{ id = "capsule3", label = "x3", name = "3 Capsules", icon = "capsule", color = Color3.fromHex("F06CBA"), weight = 8, prize = { capsules = 3 } },
+	{ id = "petUncommon", label = "Uncommon", name = "Uncommon Pet", icon = "pets", color = Color3.fromHex("A06CF0"), weight = 6, prize = { pet = "Uncommon" } },
+	{ id = "petRare", label = "RARE", name = "Rare Pet", icon = "star", color = Color3.fromHex("F0625C"), weight = 3, prize = { pet = "Rare" } },
 } :: { Segment }
 
 function RewardData.TotalWeight(): number
@@ -75,15 +76,13 @@ function RewardData.Describe(prize: Prize): string
 	return table.concat(parts, " + ")
 end
 
-function RewardData.Icon(prize: Prize): string
+function RewardData.Icon(prize: Prize): string -- HudImages key
 	if prize.pet then
-		return if prize.pet == "Rare" then "⭐" else "🐾"
+		return if prize.pet == "Rare" then "star" else "pets"
 	elseif prize.capsules then
-		return "🔮"
-	elseif prize.cash and prize.cash >= 400 then
-		return "💰"
+		return "capsule"
 	end
-	return "💵"
+	return "cash"
 end
 
 return RewardData
