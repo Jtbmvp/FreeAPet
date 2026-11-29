@@ -34,13 +34,14 @@ local TILES = {
 	-- wave: the shine runs down the column instead of hitting every tile at once.
 	{ key = "pets", label = "Pets", x = 36, y = 344, grad = G.Orange, ts = 24, wave = 0 },
 	{ key = "index", label = "Index", x = 180, y = 344, grad = G.Blue, ts = 24, wave = 0.3 },
-	{ key = "research", label = "Research", x = 36, y = 488, grad = G.Pink, ts = 20, wave = 0.6 },
+	-- Nova ui-pack-2 / nova-import-manifest-20261111 §HUD; reuse the existing tile component.
+	{ key = "inventory", label = "Inventory", x = 36, y = 488, h = 128, grad = G.Purple, ts = 20, wave = 0.6 },
 	{ key = "trade", label = "Trade", x = 180, y = 488, grad = G.GreenC, ts = 24, wave = 0.9 },
 }
 
 function HUD.new(stage)
 	local self = setmetatable({}, HUD)
-	for _, n in { "Base", "Pets", "Index", "Research", "Trade", "Shop", "Settings", "News", "Action", "ActionNext", "ActionPress", "LevelBar", "LeaderboardToggled" } do
+	for _, n in { "Base", "Pets", "Inventory", "Index", "Trade", "Shop", "Settings", "News", "Action", "ActionNext", "ActionPress", "LevelBar", "LeaderboardToggled" } do
 		self[n] = Signal.new()
 	end
 	local g = Html.make("Frame", stage, { Name = "HUD", Size = UDim2.fromOffset(1920, 1080), ZIndex = Theme.Z.HUD })
@@ -99,10 +100,12 @@ function HUD.new(stage)
 	self.Tiles = {}
 	for _, d in TILES do
 		local b = Html.plate(g, {
-			name = d.key, x = d.x, y = d.y, w = 128, h = 128, grad = d.grad, b = 4, r = 10, sh = 5, hi = 5, lo = 7,
+			name = d.key, x = d.x, y = d.y, w = 128, h = d.h or 128, grad = d.grad, b = 4, r = 10, sh = 5, hi = 5, lo = 7,
 			shine = { 58, 4.2, 0.5, d.wave }, press = 4, pressScale = 0.96, hit = 128,
 		})
-		b.IconImage = Html.icon(b.Content, d.key, { x = -6, y = -24, w = 140, h = 140 })
+		-- Verified existing pack Item/Backpack (HudImages.carry_capacity); no upload.
+		local iconKey = if d.key == "inventory" then "carry_capacity" else d.key
+		b.IconImage = Html.icon(b.Content, iconKey, { x = -6, y = -24, w = 140, h = 140 })
 		b.NameLabel = Html.label(b.Content, {
 			name = "Name", text = d.label, ts = d.ts, stroke = 6, x = 0, y = d.ts == 24 and 89 or 94, w = 128, h = d.ts == 24 and 29 or 24,
 		})
@@ -115,13 +118,6 @@ function HUD.new(stage)
 		end)
 		self.Tiles[d.key] = b
 	end
-	local chip = Html.box(self.Tiles.research.Root, {
-		name = "Timer", pos = UDim2.fromOffset(132, -6), anchor = V2(1, 0), h = 34, w = 0, auto = "X", bg = C.Gold, r = 10, b = 3, visible = false, z = 8,
-	})
-	Html.make("UIPadding", chip, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
-	self.TimerLabel = Html.label(chip, { text = "0:00", ts = 20, color = INK, size = UDim2.new(0, 0, 1, 0), auto = "X" })
-	self.TimerChip = chip
-
 	-- Shop: span 2, 272x104
 	local shop = Html.plate(g, {
 		name = "shop", x = 36, y = 632, w = 272, h = 104, grad = G.Red, b = 4, r = 10, sh = 5, hi = 5, lo = 7,
@@ -129,7 +125,7 @@ function HUD.new(stage)
 	})
 	local shopIcon = Html.icon(shop.Content, "shop", { x = 8, y = -30, w = 132, h = 132 })
 	Html.bob(shopIcon, 2.6)
-	Html.label(shop.Content, { name = "Name", text = "Shop", ts = 42, stroke = 8, x = 139, y = 26, w = 118, h = 52 })
+	Html.label(shop.Content, { name = "Name", text = "Store", ts = 42, stroke = 8, x = 139, y = 26, w = 118, h = 52 })
 	-- Only the Shop stays in motion: it breathes and its icon rocks on top of the shared shine.
 	Motion.loop(Html.make("UIScale", shop.Root), { Scale = 1.035 }, 0.9)
 	shopIcon.Rotation = -6
@@ -230,7 +226,7 @@ function HUD.new(stage)
 	pin(st.Root, 1, -1, 16, 12)
 	pin(base.Root, 0, -1, 0, 22)
 	pin(lv, -1, 0, 36)
-	for _, key in { "pets", "index", "research", "trade", "shop" } do
+	for _, key in { "pets", "index", "inventory", "trade", "shop" } do
 		pin(self.Tiles[key].Root, -1, 0, 36)
 	end
 	for _, item in { cashHolder, cashBlock, self.RateLabel, dayRow } do
@@ -271,7 +267,7 @@ function HUD:_buildLeaderboard(g)
 	Html.label(head, { text = "Leaderboard", ts = 28, stroke = 6, x = 66, y = 10, w = 240, h = 34, ax = "Left", z = 2 })
 	local keyChip = Html.box(head, { name = "Key", x = 362, y = 10, w = 36, h = 34, bg = "e6e8ec", r = 8, b = 3, z = 2 })
 	self.LbKey = Html.label(keyChip, { text = "▼", ts = 14, color = INK })
-	self.LbKey.FontFace = Font.fromEnum(Enum.Font.Arcade)
+	self.LbKey.FontFace = Font.fromName("Arimo", Enum.FontWeight.Bold)
 	local rows = Html.make("Frame", pad, { Name = "Rows", Size = UDim2.fromOffset(412, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 2 })
 	Html.make("UIPadding", rows, { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 8) })
 	Html.make("UIListLayout", rows, { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
@@ -376,8 +372,8 @@ function HUD:_buildAction(g)
 	self.ActionBtn.Label = self.ActionLabel
 	self.ActionBtn.Hit.InputBegan:Connect(function(i)
 		local t = i.UserInputType
-		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
-			self.ActionPress:Fire()
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch or i.KeyCode == Enum.KeyCode.ButtonA then
+			self.ActionPress:Fire(i)
 		end
 	end)
 	self.ActionBtn.Activated:Connect(function()
@@ -482,10 +478,8 @@ function HUD:SetShown(show)
 	self.Group.Visible = show
 end
 function HUD:SetActionNext(text)
-	self.NextBtn.Root.Visible = text ~= nil
-	if text then
-		self.NextBtn:SetText(text)
-	end
+	-- Retired world-interaction presentation; preserved API cannot reveal it.
+	self.NextBtn.Root.Visible = false
 end
 
 function HUD:SetPlayerLevel(lv, ratio, text)
@@ -504,7 +498,7 @@ function HUD:SetPlayerLevel(lv, ratio, text)
 	self.XpBar:SetPct(ratio, Theme.T.Bar)
 end
 
--- req = { research = 3, trade = 15 } (required level), level = current player level
+-- req = { trade = 15 } (required level), level = current player level
 function HUD:SetLocks(level, req)
 	for key, need in req do
 		local t = self.Tiles[key]
@@ -521,35 +515,16 @@ function HUD:ShakeTile(key)
 	Motion.shake(self.Tiles[key].Root, 10)
 end
 
-function HUD:SetResearchTimer(secs)
-	self.TimerChip.Visible = secs ~= nil
-	if secs then
-		self.TimerLabel.Text = clock(secs)
-	end
-end
-
 -- kind: "Battle" | "Catch" | "Heal team" | "Blocked" | "Out of range" | nil (hides)
 function HUD:SetProximity(kind, target)
-	local p = kind and PROX[kind]
-	self._action.Visible = p ~= nil
-	if not p then
-		return
-	end
-	self._blocked = p.blocked == true
-	self.ActionBtn:SetGrad(p.grad)
-	self.ActionIcon.Image = Html.Icons[p.icon] or ""
-	self.ActionLabel.Text = p.label
-	self.ProxHint.Text, self.ProxHint.Visible = p.hint, p.hint ~= ""
-	self.ProxTarget.Text = target or ""
-	self.ActionNote.Text = p.note or ""
+	-- Retired in every mode/device/respawn, including callers of the legacy API.
+	self._action.Visible = false
+	self.NextBtn.Root.Visible = false
 	if self._pulseTw then
 		self._pulseTw:Cancel()
 		self._pulseTw = nil
 	end
 	self._pulse.Scale = 1
-	if not p.blocked then
-		self._pulseTw = Motion.loop(self._pulse, { Scale = 1.07 }, 1.1)
-	end
 end
 
 return HUD

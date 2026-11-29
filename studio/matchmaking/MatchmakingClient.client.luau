@@ -5,38 +5,29 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Core = Players.LocalPlayer:WaitForChild("PlayerScripts"):WaitForChild("Client"):WaitForChild("DesignUI"):WaitForChild("Core")
+local Theme = require(Core.Theme)
+local Skin = require(Core.PvpSkin)
+local Html = require(Core.Html)
+local Icons = require(ReplicatedStorage.Shared.Config.HudImages)
+
 local player = Players.LocalPlayer
 local gui = script.Parent :: ScreenGui
 local remotes = ReplicatedStorage:WaitForChild("MatchmakingRemotes")
 local Action = remotes:WaitForChild("Action") :: RemoteEvent
 local State = remotes:WaitForChild("State") :: RemoteEvent
 
--- style (same palette and fonts as the game's DesignUI Theme)
-local C = {
-	Outline = Color3.fromHex("0D1119"),
-	Panel = Color3.fromHex("1A1D23"),
-	Row = Color3.fromHex("26272B"),
-	White = Color3.new(1, 1, 1),
-	Muted = Color3.fromHex("CFCFD3"),
-	Gold = Color3.fromHex("FFD23C"),
-	Red = Color3.fromHex("F0625C"),
-	Blue = Color3.fromHex("5AA8F0"),
-}
-local G = {
-	Battle = { Color3.fromHex("FF8A3C"), Color3.fromHex("E0561C") },
-	Green = { Color3.fromHex("7FE46C"), Color3.fromHex("4FC441") },
-	Red = { Color3.fromHex("F0625C"), Color3.fromHex("CF3934") },
-	Blue = { Color3.fromHex("5AA8F0"), Color3.fromHex("3382D6") },
-	Grey = { Color3.fromHex("8C8D91"), Color3.fromHex("6C6D71") },
-	Header = { Color3.fromHex("6E6F73"), Color3.fromHex("535457") },
-}
-local F = {
-	Title = Font.fromName("Montserrat", Enum.FontWeight.Heavy),
-	Bold = Font.fromName("Montserrat", Enum.FontWeight.Bold),
-	Body = Font.fromName("Montserrat", Enum.FontWeight.SemiBold),
-	Num = Font.fromName("FredokaOne"),
-}
-
+-- Shared Free a Pet presentation tokens; gameplay below remains unchanged.
+local C = { Outline=Theme.Colors.Outline, Panel=Color3.fromRGB(68,13,23), Row=Color3.fromRGB(88,23,36),
+ White=Theme.Colors.White, Muted=Theme.Colors.Muted, Gold=Theme.Colors.Gold,
+ Red=Theme.Colors.Danger, Blue=Theme.Grad.Blue[1] }
+local G = table.clone(Theme.Grad)
+G.Battle=Theme.Grad.Red
+G.Green=Theme.Grad.Red
+G.Blue=Theme.Grad.Red
+G.Grey={Color3.fromRGB(160,47,66),Color3.fromRGB(95,23,40)}
+local F = Theme.Fonts
+local canvas = Skin.Canvas(gui)
 local function new(class: string, props: { [string]: any }, children: { Instance }?): any
 	local inst = Instance.new(class)
 	for k, v in pairs(props) do
@@ -99,6 +90,7 @@ local function button(parent: Instance, label: string, pair, size: UDim2, pos: U
 	}, { corner(10), stroke(3), grad(pair) })
 	text({ Name = "Label", Text = label, Size = UDim2.new(1, -16, 1, -12), Position = UDim2.fromOffset(8, 6), MaxSize = 26, Parent = b, ZIndex = 2 })
 	textStroke(2).Parent = b.Label
+	Skin.Plate(b)
 	pressable(b)
 	return b
 end
@@ -107,30 +99,17 @@ local function headshot(userId: number): string
 	return ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(userId)
 end
 
--- root scale: everything is drawn for a 1280x720 screen
-local rootScale = new("UIScale", { Parent = gui })
-local function rescale()
-	local cam = workspace.CurrentCamera
-	if cam then
-		rootScale.Scale = math.clamp(cam.ViewportSize.Y / 720, 0.55, 1.4)
-	end
-end
-rescale()
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(rescale)
-if workspace.CurrentCamera then
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
-end
-
 --------------------------------------------------------------------------------------------
 -- HUD button (right side, clear of the leaderboard and the bottom-right icons)
 --------------------------------------------------------------------------------------------
 local hudButton = new("TextButton", {
 	Name = "MatchmakingButton", Text = "", AutoButtonColor = false, BackgroundColor3 = C.White,
 	AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(96, 96),
-	Parent = gui,
+	Parent = canvas,
 }, { corner(14), stroke(3), grad(G.Battle) })
 pressable(hudButton)
-text({ Text = "⚔️", Size = UDim2.new(1, 0, 0, 52), Position = UDim2.fromOffset(0, 6), MaxSize = 46, Parent = hudButton })
+Skin.Plate(hudButton)
+local hudSword = new("ImageLabel", {Name="Swords", Image=Icons.sword, BackgroundTransparency=1, Size=UDim2.fromOffset(100,100), Position=UDim2.fromOffset(-2,-20), ZIndex=3, Parent=hudButton})
 local hudLabel = text({ Text = "1v1", Size = UDim2.new(1, -8, 0, 28), Position = UDim2.new(0, 4, 1, -34), MaxSize = 26, Parent = hudButton })
 textStroke(2.5).Parent = hudLabel
 local hudDot = new("Frame", {
@@ -142,7 +121,7 @@ local hudDot = new("Frame", {
 --------------------------------------------------------------------------------------------
 local dim = new("TextButton", {
 	Name = "Dim", Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5,
-	Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 5, Parent = gui,
+	Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 5, Parent = canvas,
 })
 local panel = new("Frame", {
 	Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(600, 430),
@@ -151,9 +130,11 @@ local panel = new("Frame", {
 local panelScale = new("UIScale", { Parent = panel })
 local header = new("Frame", { Size = UDim2.new(1, 0, 0, 62), BackgroundColor3 = C.White, ZIndex = 6, Parent = panel }, { corner(18), grad(G.Battle) })
 new("Frame", { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.new(0, 0, 1, -18), BackgroundColor3 = G.Battle[2], BorderSizePixel = 0, ZIndex = 6, Parent = header })
-local title = text({ Text = "⚔️  MATCHMAKING 1v1", Size = UDim2.new(1, -100, 0, 38), Position = UDim2.fromOffset(20, 12), MaxSize = 32, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, Parent = header })
+Skin.Surface(panel)
+Skin.Plate(header)
+local title = text({ Text = "1v1", Size = UDim2.new(1, -100, 0, 38), Position = UDim2.fromOffset(20, 12), MaxSize = 32, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, Parent = header })
 textStroke(3).Parent = title
-local close = button(header, "X", G.Red, UDim2.fromOffset(44, 44), UDim2.new(1, -54, 0, 9))
+local close = button(header, "X", G.Red, UDim2.fromOffset(48, 48), UDim2.new(1, -56, 0, 7))
 close.ZIndex = 7
 close.Label.ZIndex = 8
 
@@ -165,11 +146,11 @@ local findBtn = button(lobbyView, "FIND MATCH", G.Green, UDim2.new(1, 0, 0, 58),
 findBtn.ZIndex = 7
 findBtn.Label.ZIndex = 8
 text({ Text = "PLAYERS WAITING", FontFace = F.Title, TextColor3 = C.Gold, Size = UDim2.new(0.6, 0, 0, 20), Position = UDim2.fromOffset(2, 70), MaxSize = 18, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, Parent = lobbyView })
-local refreshBtn = button(lobbyView, "REFRESH", G.Grey, UDim2.fromOffset(96, 28), UDim2.new(1, 0, 0, 66), Vector2.new(1, 0))
+local refreshBtn = button(lobbyView, "REFRESH", G.Grey, UDim2.fromOffset(112, 48), UDim2.new(1, 0, 0, 62), Vector2.new(1, 0))
 refreshBtn.ZIndex = 7
 refreshBtn.Label.ZIndex = 8
 local list = new("ScrollingFrame", {
-	Size = UDim2.new(1, 0, 1, -104), Position = UDim2.fromOffset(0, 102), BackgroundColor3 = C.Outline, BackgroundTransparency = 0.3,
+	Size = UDim2.new(1, 0, 1, -116), Position = UDim2.fromOffset(0, 116), BackgroundColor3 = C.Outline, BackgroundTransparency = 0.3,
 	ScrollBarThickness = 6, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 7, Parent = lobbyView,
 }, { corner(10), new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }), new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 12) }) })
 local emptyText = text({ Text = "Nobody is waiting yet.\nPress FIND MATCH to open a room for others to join.", FontFace = F.Body, TextColor3 = C.Muted, Size = UDim2.new(1, -20, 0, 60), Position = UDim2.fromOffset(10, 140), MaxSize = 18, ZIndex = 8, Visible = false, Parent = lobbyView })
@@ -192,7 +173,7 @@ local vs = text({ Text = "VS", FontFace = F.Num, TextColor3 = C.Gold, Size = UDi
 textStroke(3).Parent = vs
 local bigText = text({ Text = "", Size = UDim2.new(1, 0, 0, 36), Position = UDim2.fromOffset(0, 222), MaxSize = 32, ZIndex = 8, TextColor3 = C.Gold, Parent = roomView })
 textStroke(3).Parent = bigText
-local leaveBtn = button(roomView, "LEAVE ROOM", G.Red, UDim2.fromOffset(220, 46), UDim2.new(0.5, 0, 1, -50), Vector2.new(0.5, 0))
+local leaveBtn = button(roomView, "LEAVE ROOM", G.Red, UDim2.fromOffset(260, 52), UDim2.new(0.5, 0, 1, -56), Vector2.new(0.5, 0))
 leaveBtn.ZIndex = 7
 leaveBtn.Label.ZIndex = 8
 
@@ -216,14 +197,49 @@ end
 --------------------------------------------------------------------------------------------
 local banner = new("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 78), Size = UDim2.fromOffset(440, 60),
-	BackgroundColor3 = C.Panel, Visible = false, ZIndex = 4, Parent = gui,
+	BackgroundColor3 = C.Panel, Visible = false, ZIndex = 4, Parent = canvas,
 }, { corner(14), stroke(3) })
 local bannerText = text({ Text = "", Size = UDim2.new(1, -30, 0, 28), Position = UDim2.fromOffset(15, 6), MaxSize = 24, ZIndex = 5, Parent = banner })
 textStroke(2).Parent = bannerText
 local bannerSub = text({ Text = "", FontFace = F.Body, TextColor3 = C.Muted, Size = UDim2.new(1, -30, 0, 18), Position = UDim2.fromOffset(15, 36), MaxSize = 15, ZIndex = 5, Parent = banner })
-local center = text({ Text = "", FontFace = F.Num, TextColor3 = C.Gold, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(600, 150), MaxSize = 130, Visible = false, ZIndex = 10, Parent = gui })
+local center = text({ Text = "", FontFace = F.Num, TextColor3 = C.Gold, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(600, 150), MaxSize = 130, Visible = false, ZIndex = 10, Parent = canvas })
 textStroke(5).Parent = center
 local centerScale = new("UIScale", { Parent = center })
+Skin.Surface(banner)
+banner.Name = "StatusBanner"
+bannerText.TextWrapped = true
+bannerText.Size = UDim2.new(1,-30,0,50)
+bannerSub.Position = UDim2.fromOffset(15,58)
+banner.Size = UDim2.fromOffset(560,88)
+banner.Position = UDim2.new(0.5,0,0,12)
+local bannerFit = new("UIScale", {Parent=banner})
+local panelHost, fitScale = Skin.Holder(dim, panel)
+local function fitPresentation()
+ local phone = canvas.AbsoluteSize.Y < 500
+ local width, height = if phone then 700 else 600, if phone then 320 else 460
+ panel.Size = UDim2.fromOffset(width,height)
+ Skin.Fit(panelHost, fitScale, canvas, width, height)
+ lobbyView.Position=UDim2.fromOffset(20,100)
+ lobbyView.Size=UDim2.new(1,-40,1,-110)
+ roomView.Position=lobbyView.Position
+ roomView.Size=lobbyView.Size
+ for _,c in {leftCard,rightCard} do
+  c.frame.Size=UDim2.fromOffset(if phone then 240 else 210,if phone then 120 else 210)
+  c.img.Size=UDim2.fromOffset(if phone then 60 else 120,if phone then 60 else 120)
+  c.img.Position=UDim2.new(0.5,0,0,if phone then 6 else 20)
+  c.q.Size=c.img.Size;c.q.Position=c.img.Position
+  c.name.Position=UDim2.new(0,8,0,if phone then 68 else 146)
+  c.handle.Position=UDim2.new(0,8,0,if phone then 98 else 176)
+ end
+ rightCard.frame.Position=UDim2.new(1,if phone then -240 else -210,0,0)
+ vs.Position=UDim2.new(0.5,0,0,if phone then 25 else 60)
+ bigText.Position=UDim2.fromOffset(0,if phone then 122 else 222)
+ bigText.Size=UDim2.new(1,0,0,if phone then 26 else 36)
+ local a=canvas.AbsoluteSize
+ bannerFit.Scale=math.min(1,math.max(0.1,(a.X-20)/560))
+end
+canvas:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPresentation)
+fitPresentation()
 
 local bannerToken = 0
 local function showBanner(t: string, sub: string?, seconds: number?)
@@ -314,9 +330,10 @@ local function renderList(rooms)
 			local row = new("Frame", { Size = UDim2.new(1, 0, 0, 62), BackgroundColor3 = C.Row, LayoutOrder = i, ZIndex = 8, Parent = list }, { corner(10), stroke(2) })
 			new("ImageLabel", { Image = headshot(r.host.id), Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(8, 7), BackgroundColor3 = C.Outline, ZIndex = 9, Parent = row }, { corner(24), stroke(2, C.Red) })
 			text({ Text = r.host.display or r.host.name, Size = UDim2.new(1, -200, 0, 24), Position = UDim2.fromOffset(66, 8), MaxSize = 20, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9, Parent = row })
+			Skin.Surface(row)
 			local age = r.age or 0
 			text({ Text = ("@%s  ·  waiting %d:%02d"):format(r.host.name, age // 60, age % 60), FontFace = F.Body, TextColor3 = C.Muted, Size = UDim2.new(1, -200, 0, 18), Position = UDim2.fromOffset(66, 34), MaxSize = 14, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9, Parent = row })
-			local join = button(row, "JOIN", G.Green, UDim2.fromOffset(110, 44), UDim2.new(1, -8, 0.5, 0), Vector2.new(1, 0.5))
+			local join = button(row, "JOIN", G.Green, UDim2.fromOffset(110, 48), UDim2.new(1, -8, 0.5, 0), Vector2.new(1, 0.5))
 			join.ZIndex = 9
 			join.Label.ZIndex = 10
 			local id = r.id

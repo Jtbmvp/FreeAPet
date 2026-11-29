@@ -1,7 +1,7 @@
 -- BiomeTeleportClient (StarterGui.BiomeTeleportGui): "Travel" HUD button + travel panel.
 -- The Travel button takes the place of the HUD's green "Base" button (top centre): at runtime
 -- it hides PlayerGui...HUD.Base and puts a copy of it, labelled "Travel", in the same spot.
--- The HUD scripts are not edited. Going to your own base moved into the panel ("My Base" card).
+-- The HUD scripts are not edited. ("My Base" card removed from the panel.)
 -- Every decision is made by ServerScriptService.BiomeTeleportServer; this only asks and shows the answer.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,7 +21,6 @@ local G = Theme.Grad
 local F = Theme.Fonts
 
 local BIOMES = {
-	{ id = "Base", name = "My Base", emoji = "🏠", image = "74579908738802", grad = G.Green, zone = nil },
 	{ id = "Lobby", name = "Lobby", emoji = "⛲", image = "77141567044546", grad = G.Gold, zone = "Base" },
 	{ id = "Forest", name = "Forest", emoji = "🌲", image = "118986846511929", grad = G.Forest, zone = "Forest" },
 	{ id = "Desert", name = "Desert", emoji = "🏜️", image = "130846288095244", grad = G.Desert, zone = "Desert" },

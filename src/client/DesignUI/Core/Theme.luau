@@ -3,6 +3,7 @@ local function hex(h) return Color3.fromHex(h) end
 local function pair(a, b) return { hex(a), hex(b) } end
 
 local Theme = { hex = hex, pair = pair }
+local RarityStyle = require(game:GetService("ReplicatedStorage").Shared.Config.RarityStyle)
 
 -- Área segura de referência = telemóvel 844x390 com insets 47/47/21 -> 750x369.
 -- Tudo é desenhado nestas unidades; o Stage aplica UIScale para outros ecrãs.
@@ -32,19 +33,18 @@ Theme.Grad = {
 	Escaped = pair("8C8D91", "5C5D61"), Defeat = pair("F0625C", "B5231E"),
 }
 
-Theme.Rarity = {
-	Common = pair("5CB8FF", "2F86E8"), Uncommon = pair("8FE35A", "3FAE2A"),
-	Rare = pair("C58BFF", "8A45E0"), Neutral = pair("D9C9A6", "A8916A"),
-}
+Theme.Rarity = RarityStyle.Faces -- existing pair API; one source for all ten faces
+Theme.RarityStyle = RarityStyle.Tokens -- text/animation data; no renderer or clock here
 
 Theme.Fonts = {
-	-- Whole game uses the chunky pixel/arcade face (reference 2026-11-29).
-	Title = Font.fromEnum(Enum.Font.Arcade),
-	Num = Font.fromEnum(Enum.Font.Arcade),
-	Bold = Font.fromEnum(Enum.Font.Arcade),
-	Medium = Font.fromEnum(Enum.Font.Arcade),
-	Body = Font.fromEnum(Enum.Font.Arcade),
-	Label = Font.fromEnum(Enum.Font.Arcade),
+	-- Measured from the source HTML: Montserrat 900 for titles/buttons, Fredoka 700 for numbers.
+	-- Roblox cannot import fonts and has no Fredoka family, so numbers use Fredoka One.
+	Title = Font.fromName("Montserrat", Enum.FontWeight.Heavy),
+	Num = Font.fromName("FredokaOne"),
+	Bold = Font.fromName("Montserrat", Enum.FontWeight.Bold),
+	Medium = Font.fromName("Montserrat", Enum.FontWeight.Medium),
+	Body = Font.fromName("Montserrat", Enum.FontWeight.SemiBold),
+	Label = Font.fromName("Montserrat", Enum.FontWeight.Heavy),
 }
 
 -- Tempos (segundos) do design

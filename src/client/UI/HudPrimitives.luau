@@ -43,7 +43,7 @@ function P.Text(parent: Instance, name: string, text: string, size: number?): Te
 	l.Name = name
 	l.Text = text
 	l.TextSize = math.max(12, size or 18)
-	l.Font = Enum.Font.Arcade
+	l.Font = Enum.Font.FredokaOne
 	l.TextColor3 = Color3.new(1, 1, 1)
 	l.BackgroundTransparency = 1
 	l.TextStrokeColor3 = Color3.fromRGB(13, 17, 25)

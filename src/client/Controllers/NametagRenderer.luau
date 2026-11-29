@@ -3,7 +3,7 @@
 --   1) rarity in its rarity colour (+ "✨Mutation" in silver when the pet has one)
 --   2) pet name, big white
 --   3) income "$7/s" in green (model attribute PetIncome, set by AnimalService)
--- Thick black UIStroke on every line, Arcade font. Text is filled by the PetNametags binder through
+-- Thick black UIStroke on every line, Arcade font (the only Arcade text in the game). Text is filled by the PetNametags binder through
 -- the labels named Name / Rarity / WildTag; this module adds Mutation and Income and the placement.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,7 +22,7 @@ local NAME_SIZE = 30
 local TOP_SIZE = 20
 local INCOME_SIZE = 22
 
-local Presentation = require(ReplicatedStorage.Shared.PetPresentation)
+local HEAD_GAP = 0.35 -- studs between the top of the pet and the bottom of the tag
 local FONT = Font.fromEnum(Enum.Font.Arcade)
 
 local started = false
@@ -143,17 +143,9 @@ function NametagRenderer.HeightOffset(model: Model): Vector3
 		-- Procedural legacy pets can have the primary itself as their visible body.
 		top, bottom = primary.Position.Y + primary.Size.Y / 2, primary.Position.Y - primary.Size.Y / 2
 	end
-	local level = model:GetAttribute("PetLevel")
-	return Vector3.new(
-		0,
-		Presentation.HeightOffset(
-			model:GetAttribute("SpeciesId") or "",
-			if typeof(level) == "number" then level else 1,
-			top - primary.Position.Y,
-			top - bottom
-		),
-		0
-	)
+	-- Always just above the head: top of the visible geometry + a small fixed gap (the tag's
+	-- bottom edge sits there via SizeOffset 0.5). Size is in pixels, so it never scales.
+	return Vector3.new(0, top - primary.Position.Y + HEAD_GAP, 0)
 end
 
 -- Binds one nametag clone. Safe to call twice; cleans itself when the tag is destroyed.

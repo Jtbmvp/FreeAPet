@@ -16,7 +16,7 @@ local Sfx = require(ReplicatedStorage.Shared.Sfx)
 
 local UITheme = {}
 
-UITheme.font = Enum.Font.Arcade
+UITheme.font = Enum.Font.FredokaOne
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
@@ -59,13 +59,6 @@ UITheme.colors = {
 	purple = KINDS.purple,
 	grey = KINDS.grey,
 	dark = KINDS.dark,
-	-- research tree categories (tints the white hexagon tile)
-	research = {
-		Economy = rgb(70, 205, 85),
-		Defense = rgb(55, 165, 235),
-		Utility = rgb(175, 75, 215),
-		Locked = rgb(85, 90, 108),
-	} :: { [string]: Color3 },
 }
 
 UITheme.outlineThickness = 3
