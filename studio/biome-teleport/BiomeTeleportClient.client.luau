@@ -211,6 +211,45 @@ for i, b in ipairs(BIOMES) do
 	end)
 end
 
+-- 2026-11-30: 6th slot = a locked "Coming Soon" biome (silhouette + lock). Not a destination.
+do
+	local Icons = require(ReplicatedStorage.Shared.Config.HudImages)
+	local f = new("Frame", { Name = "ComingSoon", BackgroundColor3 = Color3.fromRGB(20, 22, 28), LayoutOrder = #BIOMES + 1, ZIndex = 7, Parent = grid }, { corner(16) })
+	local border = new("UIStroke", { Thickness = 4, Color = Color3.fromRGB(70, 74, 84), ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = f })
+	local group = new("CanvasGroup", { Name = "Clip", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(20, 22, 28), ZIndex = 7, Parent = f }, { corner(16) })
+	new("ImageLabel", { Name = "Photo", Image = "rbxassetid://96027797689391", ScaleType = Enum.ScaleType.Crop, BackgroundTransparency = 1,
+		ImageColor3 = Color3.fromRGB(28, 30, 40), ImageTransparency = 0.05, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = group })
+	local st = new("ImageLabel", { Name = "Studs", Image = Icons.stud or "", ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(24, 24),
+		ImageTransparency = 0.85, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 8, Parent = group })
+	new("Frame", { Name = "Band", Size = UDim2.new(1, 0, 0, 7), BackgroundColor3 = C.White, BorderSizePixel = 0, ZIndex = 9, Parent = group }, { grad(G.Grey) })
+	local lock = new("ImageLabel", { Name = "Lock", Image = Icons.lock or "", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.38), Size = UDim2.fromScale(0.3, 0.3), ZIndex = 11, Parent = f }, { new("UIAspectRatioConstraint", {}) })
+	local q = text({ Name = "Mystery", Text = "???", FontFace = Font.new("rbxasset://fonts/families/FredokaOne.json"), TextColor3 = C.Muted,
+		AnchorPoint = Vector2.new(0, 1), Size = UDim2.new(1, -20, 0.2, 0), Position = UDim2.new(0, 10, 1, -54), MaxSize = 28, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 11, Parent = f })
+	textStroke(3).Parent = q
+	local tag = new("Frame", { Name = "Tag", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 40),
+		BackgroundColor3 = C.White, ZIndex = 11, Parent = f }, { corner(8), stroke(3), grad(G.Grey) })
+	local tagText = text({ Text = "COMING SOON", Size = UDim2.new(1, -12, 1, -10), Position = UDim2.fromOffset(6, 5), MaxSize = 22, ZIndex = 12, Parent = tag })
+	textStroke(2).Parent = tagText
+	local hit = new("TextButton", { Name = "Hit", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 13, Parent = f })
+	local ti = TweenInfo.new(0.18, Enum.EasingStyle.Quad)
+	hit.MouseEnter:Connect(function()
+		TweenService:Create(lock, ti, { Rotation = -8, Size = UDim2.fromScale(0.34, 0.34) }):Play()
+		TweenService:Create(border, ti, { Color = C.Gold }):Play()
+	end)
+	hit.MouseLeave:Connect(function()
+		TweenService:Create(lock, ti, { Rotation = 0, Size = UDim2.fromScale(0.3, 0.3) }):Play()
+		TweenService:Create(border, ti, { Color = Color3.fromRGB(70, 74, 84) }):Play()
+	end)
+	hit.MouseButton1Click:Connect(function()
+		status.Text = "A new biome is coming soon!"
+		status.TextColor3 = C.Gold
+		local s = TweenService:Create(lock, TweenInfo.new(0.06, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 3, true), { Rotation = 12 })
+		s:Play()
+	end)
+	_ = st
+end
+
 local panelHost, fitScale = Skin.Holder(dim, panel)
 local function fit()
 	local phone = canvas.AbsoluteSize.Y < 500
