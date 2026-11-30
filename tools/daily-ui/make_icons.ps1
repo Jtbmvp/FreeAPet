@@ -106,4 +106,28 @@ $br = [System.Drawing.Drawing2D.PathGradientBrush]::new($e)
 $br.CenterColor = (C 'FFFFFF' 255); $br.SurroundColors = @((C 'FFFFFF' 0))
 $g.FillPath($br, $e)
 $bmp.Save("$Out/soft_glow.png"); $g.Dispose(); $bmp.Dispose()
+
+# 6) quest scroll icon (parchment, check rows, gold star)
+$bmp, $g = New-Canvas 256 256
+$paper = RoundRect 46 40 164 184 14
+$g.FillPath((VGrad 40 224 (C 'FFF4D6') (C 'F2D59A')), $paper)
+$g.DrawPath((Pen $INK 12), $paper)
+foreach ($y in @(28, 204)) {
+  $roll = RoundRect 30 $y 196 30 15
+  $g.FillPath((VGrad $y ($y + 30) (C 'D9A35A') (C 'A8692A')), $roll)
+  $g.FillPath([System.Drawing.SolidBrush]::new((C 'FFFFFF' 70)), (RoundRect 40 ($y + 5) 176 8 4))
+  $g.DrawPath((Pen $INK 10), $roll)
+}
+foreach ($row in @(@(96, '5FBF10'), @(132, '5FBF10'), @(168, 'C9B48A'))) {
+  $y = $row[0]
+  $g.FillEllipse([System.Drawing.SolidBrush]::new((C $row[1])), 66, ($y - 11), 22, 22)
+  $g.DrawEllipse((Pen $INK 6), 66, ($y - 11), 22, 22)
+  $g.DrawLine((Pen (C 'A8692A') 10), 102, $y, 170, $y)
+}
+$pts = for ($i = 0; $i -lt 10; $i++) { $r = if ($i % 2) { 20 } else { 44 }; $a = -[Math]::PI / 2 + $i * [Math]::PI / 5; [System.Drawing.PointF]::new(196 + $r * [Math]::Cos($a), 78 + $r * [Math]::Sin($a)) }
+$star = [System.Drawing.Drawing2D.GraphicsPath]::new()
+$star.AddPolygon([System.Drawing.PointF[]]$pts)
+$g.DrawPath((Pen $INK 14), $star)
+$g.FillPath((VGrad 34 122 (C 'FFE066') (C 'F0AA1C')), $star)
+$bmp.Save("$Out/quest_icon.png"); $g.Dispose(); $bmp.Dispose()
 Get-ChildItem $Out | Select-Object Name, Length

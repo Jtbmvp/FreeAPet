@@ -628,7 +628,7 @@ end
 RunService.Heartbeat:Connect(placeTracker)
 
 local function refreshTracker()
-	local n = 0
+	local n, readyCount = 0, 0
 	for order, id in QuestData.Order do
 		local npc = QuestData.Npcs[id]
 		local view = state[id]
@@ -645,6 +645,9 @@ local function refreshTracker()
 				local goal = math.max(tonumber(view.goal) or 1, 1)
 				local progress = math.clamp(tonumber(view.progress) or 0, 0, goal)
 				local ready = view.stage == "ready"
+				if ready then
+					readyCount += 1
+				end
 				local a = if ready then 1 else progress / goal
 				if row.last ~= a then
 					row.last = a
@@ -661,9 +664,15 @@ local function refreshTracker()
 		end
 	end
 	countText.Text = tostring(n)
-	tracker.Visible = n > 0 and player:GetAttribute("InBattle") ~= true
+	-- HUD Quests button (DailyRewardClient) reads the counts and toggles QuestsHidden.
+	player:SetAttribute("QuestActive", n)
+	player:SetAttribute("QuestReady", readyCount)
+	tracker.Visible = n > 0 and player:GetAttribute("InBattle") ~= true and player:GetAttribute("QuestsHidden") ~= true
 	placeTracker()
 end
+player:GetAttributeChangedSignal("QuestsHidden"):Connect(function()
+	refreshTracker()
+end)
 player:GetAttributeChangedSignal("InBattle"):Connect(function()
 	refreshTracker()
 	if player:GetAttribute("InBattle") == true then

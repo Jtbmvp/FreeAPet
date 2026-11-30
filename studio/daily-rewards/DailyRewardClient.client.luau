@@ -37,6 +37,7 @@ local IMG = { -- tools/daily-ui/make_icons.ps1, uploaded to the game's group
 	pointer = "rbxassetid://111917590019000",
 	wedge = "rbxassetid://119136379622539",
 	glow = "rbxassetid://122346163611644",
+	quest = "rbxassetid://76551337319308",
 }
 local CANVAS = Vector2.new(1920, 1080)
 
@@ -483,13 +484,16 @@ end
 ---------------------------------------------------------------- HUD buttons (small, in a row left of the Settings gear)
 -- Same size and plate as the gear (64x64, no gloss / shine), icon only, on the gear's line and
 -- following its pin. The red dot says something is waiting; a tiny clock under each button
--- counts down otherwise. Right to left: Settings, Spin (slot 1), Daily (slot 2).
+-- counts down otherwise. Right to left: Settings, Spin (slot 1), Daily (slot 2), Quests (slot 3).
+-- Quests toggles the NpcQuestClient tracker via local player attributes: QuestsHidden (set here),
+-- QuestActive / QuestReady (counts, set by NpcQuestClient).
 type Tile = { plate: any, status: TextLabel, dot: Frame, dotText: TextLabel, icon: ImageLabel }
 local tiles: { [string]: Tile } = {}
 local TILE, TILE_GAP, DOT = 64, 14, 24
 local TILE_DEFS = {
 	{ id = "Daily", img = IMG.gift, grad = G.Blue, slot = 2, panel = daily },
 	{ id = "Spin", img = IMG.wheel, grad = G.Purple, slot = 1, panel = wheelPanel },
+	{ id = "Quests", img = IMG.quest, grad = G.Orange, slot = 3 },
 }
 
 local function findHud(): Frame?
@@ -498,6 +502,7 @@ local function findHud(): Frame?
 	return if hud and hud:IsA("Frame") then hud else nil
 end
 
+local refreshTiles
 local function makeTile(hud: Frame, def: any)
 	local plate = Html.plate(hud, {
 		name = "MIDAS_" .. def.id, x = 0, y = 0, w = TILE, h = TILE, grad = def.grad, stud = false, b = 4, r = 9, sh = 3, hi = 3, lo = 4,
@@ -511,7 +516,10 @@ local function makeTile(hud: Frame, def: any)
 	local dotText = Html.label(dot, { text = "!", ts = 17, stroke = 4, z = 31 })
 	dot.Visible = false
 	plate.Activated:Connect(function()
-		if player:GetAttribute("InBattle") ~= true then
+		if not def.panel then -- Quests: show / hide the tracker under the leaderboard
+			player:SetAttribute("QuestsHidden", player:GetAttribute("QuestsHidden") ~= true)
+			refreshTiles()
+		elseif player:GetAttribute("InBattle") ~= true then
 			RequestRemote:FireServer("state")
 			showPanel(def.panel)
 		end
@@ -536,7 +544,17 @@ local function placeTiles(hud: Frame)
 	end
 end
 
-local function refreshTiles()
+function refreshTiles()
+	local q = tiles.Quests
+	if q then
+		local ready = tonumber(player:GetAttribute("QuestReady")) or 0
+		local active = tonumber(player:GetAttribute("QuestActive")) or 0
+		q.dot.Visible = ready > 0
+		q.dotText.Text = if ready > 1 then tostring(math.min(ready, 9)) else "!"
+		q.status.Visible = ready == 0
+		q.status.Text = if player:GetAttribute("QuestsHidden") == true then "HIDDEN" elseif active > 0 then `{active} ACTIVE` else ""
+		q.icon.ImageTransparency = if player:GetAttribute("QuestsHidden") == true then 0.35 else 0
+	end
 	local d = tiles.Daily
 	if d and state then
 		local ready = state.daily.ready

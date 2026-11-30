@@ -4,7 +4,7 @@
 --      asks Start Tutorial / Skip. Skip marks it done on the server.
 --   2. Five short steps from the real loop: Travel to the Forest -> catch a wild pet ->
 --      back to your base -> pets earn Cash -> Daily Reward. Each step has an instruction card,
---      a 3D beam + bouncing pointer (world targets) and/or a pulsing ring on the HUD button,
+--      a chunky bobbing 3D arrow + ground chevron trail (world targets) and/or a pulsing ring on the HUD button,
 --      and auto-advances when the game state changes (attributes / existing remotes).
 --   3. "You're ready!" card; the server pays the one-time reward ($250) and saves the flag.
 -- Replay: Settings -> TUTORIAL fires ReplicatedStorage.Tutorial.Replay (BindableEvent).
@@ -32,7 +32,6 @@ local Layout = require(Core.Layout)
 local C, G = Theme.Colors, Theme.Grad
 local INK2 = Html.INK2
 local Icons = Html.Icons
-local POINTER = "rbxassetid://111917590019000" -- red pointer (tools/daily-ui), points down
 local GIFT = "rbxassetid://77038472660480"
 local CANVAS = Vector2.new(1920, 1080)
 local GOLD = Color3.fromHex("FFD23C")
@@ -227,15 +226,36 @@ check.AnchorPoint = Vector2.new(0.5, 0.5)
 check.Visible = false
 Html.bob(iconHolder, 2.2, 6)
 
----------------------------------------------------------------- HUD highlight (pulsing ring + pointer)
+---------------------------------------------------------------- HUD highlight (pulsing ring + blocky pointer)
 local ring = Html.make("Frame", ringGui, { Name = "Ring", Visible = false, BackgroundColor3 = GOLD, BackgroundTransparency = 0.82 })
 Html.make("UICorner", ring, { CornerRadius = UDim.new(0, 14) })
 local ringStroke = Html.make("UIStroke", ring, { Color = GOLD, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 local ringScale = Html.make("UIScale", ring)
-local pointerUi = Html.make("ImageLabel", ringGui, { Name = "Pointer", Image = POINTER, Size = UDim2.fromOffset(46, 52), AnchorPoint = Vector2.new(0.5, 1), Visible = false, ScaleType = Enum.ScaleType.Fit })
 Motion.loop(ringScale, { Scale = 1.08 }, 0.45, "Sine")
 Motion.loop(ringStroke, { Thickness = 7, Transparency = 0.35 }, 0.45, "Sine")
 Motion.loop(ring, { BackgroundTransparency = 0.95 }, 0.45, "Sine")
+
+-- Stud-style pixel arrow (points down): dark outline layer under a gold layer, no inner seams.
+local ARROW_ROWS = { { 2, 3 }, { 2, 3 }, { 2, 3 }, { 0, 7 }, { 1, 5 }, { 2, 3 }, { 3, 1 } } -- { first column, width }
+local function pixelArrow(parent: Instance, cell: number, outline: number): Frame
+	local size = 7 * cell + outline * 2
+	local f = Html.make("Frame", parent, { Name = "Pointer", Size = UDim2.fromOffset(size, size), Visible = false })
+	for layer = 1, 3 do
+		for r, row in ARROW_ROWS do
+			local x, y, w = outline + row[1] * cell, outline + (r - 1) * cell, row[2] * cell
+			if layer == 1 then -- outline
+				Html.make("Frame", f, { Position = UDim2.fromOffset(x - outline, y - outline), Size = UDim2.fromOffset(w + outline * 2, cell + outline * 2), BackgroundColor3 = INK2, BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 1 })
+			elseif layer == 2 then -- gold body
+				Html.make("Frame", f, { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, cell), BackgroundColor3 = GOLD, BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 2 })
+			elseif w > cell then -- shine on the left edge, shade on the bottom of each row
+				Html.make("Frame", f, { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(math.max(3, cell // 3), cell), BackgroundColor3 = Color3.fromHex("FFF1A8"), BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 3 })
+				Html.make("Frame", f, { Position = UDim2.fromOffset(x, y + cell - math.max(2, cell // 4)), Size = UDim2.fromOffset(w, math.max(2, cell // 4)), BackgroundColor3 = Color3.fromHex("E09A12"), BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 3 })
+			end
+		end
+	end
+	return f
+end
+local pointerUi = pixelArrow(ringGui, 9, 4)
 local uiTarget: GuiObject? = nil
 
 local function visibleChain(g: GuiObject): boolean
@@ -250,74 +270,132 @@ local function visibleChain(g: GuiObject): boolean
 	return sg ~= nil and sg.Enabled
 end
 
----------------------------------------------------------------- 3D guide (beam + bouncing pointer + highlight)
-local anchor = Instance.new("Part")
-anchor.Name = "TutorialTarget"
-anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = true, false, false, false
-anchor.Transparency = 1
-anchor.Size = Vector3.new(0.2, 0.2, 0.2)
-local a1 = Instance.new("Attachment")
-a1.Parent = anchor
-local a0 = Instance.new("Attachment")
-a0.Name = "TutorialFrom"
-local beam = Instance.new("Beam")
-beam.Attachment0, beam.Attachment1 = a0, a1
-beam.Color = ColorSequence.new(Color3.fromHex("FFE066"), GOLD)
-beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.85), NumberSequenceKeypoint.new(0.15, 0.25), NumberSequenceKeypoint.new(0.85, 0.25), NumberSequenceKeypoint.new(1, 0.7) })
-beam.Width0, beam.Width1 = 0.9, 0.9
-beam.LightEmission, beam.LightInfluence = 0.6, 0
-beam.FaceCamera = true
-beam.Segments = 24
-beam.CurveSize0, beam.CurveSize1 = 4, -4
-beam.Parent = anchor
+---------------------------------------------------------------- 3D guide (chunky bobbing arrow + chevron trail + highlight)
+local INK3 = Color3.fromHex("2A1A0A")
+local guide = Instance.new("Folder")
+guide.Name = "TutorialGuide"
+
+local function block(parent: Instance, size: Vector3, color: Color3, cf: CFrame, neon: boolean?): Part
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Size, p.Color, p.CFrame = size, color, cf
+	p.Material = if neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+-- Arrow model (built around the origin, tip at y = 0, pointing down): stepped blocks like the UI arrow.
+local arrow = Instance.new("Model")
+arrow.Name = "Arrow"
+local arrowParts: { { part: Part, offset: CFrame } } = {}
+do
+	local u = 1.25 -- one "pixel"
+	local depth = 2.2
+	for r, row in ARROW_ROWS do
+		local w = row[2] * u
+		local y = (7 - r + 0.5) * u
+		local cx = (row[1] + row[2] / 2 - 3.5) * u
+		local off = CFrame.new(cx, y, 0)
+		local p = block(arrow, Vector3.new(w, u, depth), GOLD, off)
+		table.insert(arrowParts, { part = p, offset = off })
+		if row[2] > 1 then -- bright top strip so every step reads as a chunky brick
+			local o2 = off * CFrame.new(0, u * 0.42, 0)
+			table.insert(arrowParts, { part = block(arrow, Vector3.new(w - 0.1, 0.12, depth + 0.02), Color3.fromHex("FFF1A8"), o2), offset = o2 })
+		end
+	end
+	local light = Instance.new("PointLight")
+	light.Color, light.Brightness, light.Range, light.Shadows = GOLD, 2.5, 14, false
+	light.Parent = arrowParts[1].part
+	arrow.PrimaryPart = arrowParts[1].part
+	arrow.Parent = guide
+end
+local arrowOutline = Instance.new("Highlight")
+arrowOutline.Name = "Outline"
+arrowOutline.FillTransparency, arrowOutline.OutlineTransparency = 1, 0
+arrowOutline.OutlineColor = INK3
+arrowOutline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+arrowOutline.Adornee = arrow
+arrowOutline.Parent = arrow
+
 local marker = Instance.new("BillboardGui")
-marker.Name = "TutorialMarker"
+marker.Name = "TutorialDistance"
 marker.AlwaysOnTop = true
 marker.LightInfluence = 0
-marker.Size = UDim2.fromOffset(110, 150)
-marker.StudsOffset = Vector3.new(0, 5, 0)
-marker.Adornee = anchor
-local mPointer = Html.make("ImageLabel", marker, { Name = "Pointer", Image = POINTER, Size = UDim2.fromOffset(74, 84), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), ScaleType = Enum.ScaleType.Fit })
-local mDist = Html.label(marker, { name = "Dist", text = "", ts = 22, font = "Num", stroke = 6, x = 0, y = 92, w = 110, h = 34 })
+marker.Size = UDim2.fromOffset(120, 40)
+marker.StudsOffset = Vector3.new(0, 2.6, 0)
+marker.Adornee = arrowParts[1].part
+marker.Parent = guide
+local mDist = Html.label(marker, { name = "Dist", text = "", ts = 24, font = "Num", stroke = 6, strokeColor = INK2, x = 0, y = 0, w = 120, h = 40 })
+
+-- Chevron trail on the ground (">" shapes scrolling toward the target), pooled.
+local TRAIL_N, TRAIL_GAP = 16, 3.6
+local trail = {}
+for i = 1, TRAIL_N do
+	local m = Instance.new("Model")
+	m.Name = "Chevron" .. i
+	local arms = {}
+	for _, side in { -1, 1 } do
+		table.insert(arms, { side = side, dark = block(m, Vector3.new(0.95, 0.1, 2.5), INK3, CFrame.new()), gold = block(m, Vector3.new(0.6, 0.1, 2.2), GOLD, CFrame.new(), true) })
+	end
+	m.Parent = guide
+	trail[i] = arms
+end
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.IgnoreWater = true
+
 local highlight = Instance.new("Highlight")
 highlight.Name = "TutorialHighlight"
 highlight.FillColor, highlight.OutlineColor = GOLD, GOLD
 highlight.FillTransparency, highlight.OutlineTransparency = 0.75, 0
 highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 local worldTarget: any = nil -- Vector3 | Model | nil
-Motion.loop(mPointer, { Position = UDim2.new(0.5, 0, 0, 14) }, 0.42, "Sine")
 Motion.loop(highlight, { FillTransparency = 0.92 }, 0.5, "Sine")
 
-local function targetPosition(t: any): Vector3?
+local function targetPosition(t: any): (Vector3?, number)
 	if typeof(t) == "Vector3" then
-		return t
+		return t, 7
 	elseif typeof(t) == "Instance" and t.Parent then
 		if t:IsA("Model") then
-			return t:GetPivot().Position
+			local cf, size = t:GetBoundingBox()
+			return cf.Position, size.Y / 2 + 1.5
 		elseif t:IsA("BasePart") then
-			return t.Position
+			return t.Position, t.Size.Y / 2 + 1.5
 		end
 	end
-	return nil
+	return nil, 0
+end
+
+local function setTrailHidden(i: number)
+	for _, a in trail[i] do
+		a.dark.Transparency, a.gold.Transparency = 1, 1
+	end
 end
 
 local function clearGuides()
 	uiTarget, worldTarget = nil, nil
 	ring.Visible, pointerUi.Visible = false, false
-	anchor.Parent = nil
+	guide.Parent = nil
 	highlight.Parent = nil
 	highlight.Adornee = nil
 end
 
--- One loop places the ring over the HUD target and the beam/pointer on the world target.
+local function groundY(x: number, z: number, fromY: number): number
+	local hit = workspace:Raycast(Vector3.new(x, fromY + 6, z), Vector3.new(0, -40, 0), rayParams)
+	return if hit then hit.Position.Y else fromY - 3
+end
+
+-- One loop places the ring over the HUD target and the arrow/trail on the world target.
 RunService.RenderStepped:Connect(function()
 	if not running or player:GetAttribute("InBattle") then
 		ring.Visible, pointerUi.Visible = false, false
-		if anchor.Parent then
-			anchor.Parent = nil
+		if guide.Parent then
+			guide.Parent = nil
 		end
 		return
 	end
+	local now = os.clock()
 	local t = uiTarget
 	if t and t.Parent and visibleChain(t) then
 		local sg = t:FindFirstAncestorWhichIsA("ScreenGui")
@@ -330,46 +408,68 @@ RunService.RenderStepped:Connect(function()
 		ring.Position = UDim2.fromOffset(p.X - pad, p.Y - pad)
 		ring.Size = UDim2.fromOffset(s.X + pad * 2, s.Y + pad * 2)
 		ring.Visible = true
-		local bob = math.sin(os.clock() * 7) * 6
+		local bob = math.abs(math.sin(now * 5)) * 12
 		local vh = ringGui.AbsoluteSize.Y
-		if p.Y + s.Y + 70 > vh then -- near the bottom: pointer above, pointing down
+		if p.Y + s.Y + 80 > vh then -- near the bottom: arrow above, pointing down
 			pointerUi.Rotation = 0
 			pointerUi.AnchorPoint = Vector2.new(0.5, 1)
-			pointerUi.Position = UDim2.fromOffset(p.X + s.X / 2, p.Y - pad - 6 + bob)
-		else -- default: pointer below the button, pointing up at it
+			pointerUi.Position = UDim2.fromOffset(p.X + s.X / 2, p.Y - pad - 4 - bob)
+		else -- default: arrow below the button, pointing up at it
 			pointerUi.Rotation = 180
 			pointerUi.AnchorPoint = Vector2.new(0.5, 0)
-			pointerUi.Position = UDim2.fromOffset(p.X + s.X / 2, p.Y + s.Y + pad + 6 - bob)
+			pointerUi.Position = UDim2.fromOffset(p.X + s.X / 2, p.Y + s.Y + pad + 4 + bob)
 		end
 		pointerUi.Visible = true
 	else
 		ring.Visible, pointerUi.Visible = false, false
 	end
-	local pos = targetPosition(worldTarget)
+	local pos, lift = targetPosition(worldTarget)
 	local character = player.Character
 	local hrp = character and character:FindFirstChild("HumanoidRootPart")
 	if pos and hrp then
-		anchor.CFrame = CFrame.new(pos)
-		if a0.Parent ~= hrp then
-			a0.Parent = hrp
-			a0.Position = Vector3.new(0, -2.4, 0)
+		if guide.Parent ~= workspace then
+			guide.Parent = workspace
 		end
-		if anchor.Parent ~= workspace then
-			anchor.Parent = workspace
-			marker.Parent = anchor
+		rayParams.FilterDescendantsInstances = { character, guide }
+		-- Arrow: bobs and turns slowly above the target.
+		local base = CFrame.new(pos + Vector3.new(0, lift + 0.6 + math.abs(math.sin(now * 3)) * 1.1, 0)) * CFrame.Angles(0, now * 1.6, 0)
+		for _, ap in arrowParts do
+			ap.part.CFrame = base * ap.offset
 		end
 		local d = (hrp.Position - pos).Magnitude
 		mDist.Text = `{math.floor(d)}m`
-		beam.Enabled = d > 9
-		marker.Enabled = true
+		-- Trail: chevrons from the player toward the target, scrolling forward.
+		local flat = Vector3.new(pos.X - hrp.Position.X, 0, pos.Z - hrp.Position.Z)
+		local len = flat.Magnitude
+		local dir = if len > 0.01 then flat / len else Vector3.zAxis
+		local maxLen = math.min(len - 5, TRAIL_N * TRAIL_GAP)
+		local phase = (now * 5) % TRAIL_GAP
+		for i = 1, TRAIL_N do
+			local along = 3 + (i - 1) * TRAIL_GAP + phase
+			if along > maxLen then
+				setTrailHidden(i)
+			else
+				local x, z = hrp.Position.X + dir.X * along, hrp.Position.Z + dir.Z * along
+				local tip = Vector3.new(x, groundY(x, z, hrp.Position.Y) + 0.08, z)
+				local fade = math.clamp(math.min((along - 3) / 2.5, (maxLen - along) / 3), 0, 1)
+				for _, a in trail[i] do
+					local back = CFrame.fromAxisAngle(Vector3.yAxis, math.rad(40) * a.side):VectorToWorldSpace(-dir)
+					local cf = CFrame.lookAt(tip + back * 1.1, tip + back * 2.5)
+					a.dark.CFrame = cf
+					a.gold.CFrame = cf * CFrame.new(0, 0.04, 0)
+					a.dark.Transparency = 1 - fade * 0.85
+					a.gold.Transparency = 1 - fade * 0.95
+				end
+			end
+		end
 		if typeof(worldTarget) == "Instance" and worldTarget:IsA("Model") then
 			if highlight.Adornee ~= worldTarget then
 				highlight.Adornee = worldTarget
 				highlight.Parent = worldTarget
 			end
 		end
-	elseif anchor.Parent then
-		anchor.Parent = nil
+	elseif guide.Parent then
+		guide.Parent = nil
 	end
 end)
 
@@ -388,13 +488,13 @@ local function travelPanelOpen(): (boolean, Instance?)
 	local d = g and g:FindFirstChild("Dim", true)
 	return d ~= nil and d.Visible, d
 end
-local function forestCard(): GuiObject?
+local function travelCard(title: string): GuiObject?
 	local open, d = travelPanelOpen()
 	if not open or not d then
 		return nil
 	end
 	for _, l in d:GetDescendants() do
-		if l:IsA("TextLabel") and l.Name == "Title" and string.upper(l.Text) == "FOREST" then
+		if l:IsA("TextLabel") and l.Name == "Title" and string.upper(l.Text) == title then
 			local cardFrame = l:FindFirstAncestorWhichIsA("Frame")
 			while cardFrame and cardFrame.Parent and cardFrame.Parent.Name ~= "Cards" do
 				cardFrame = cardFrame.Parent:IsA("GuiObject") and cardFrame.Parent or nil
@@ -434,6 +534,9 @@ local function myBase(): Model?
 	local b = bases and idx and bases:FindFirstChild("Base_" .. tostring(idx))
 	return if b and b:IsA("Model") then b else nil
 end
+local function inLobby(): boolean
+	return player:GetAttribute("Zone") == "Base"
+end
 local function inBiome(): boolean
 	local z = player:GetAttribute("Zone")
 	return typeof(z) == "string" and z ~= "Base" and z ~= "Lobby" and z ~= ""
@@ -448,7 +551,7 @@ local STEPS = {
 		text = "Tap TRAVEL and pick the Forest. Wild pets live out there!",
 		icon = "star",
 		ui = function()
-			return forestCard() or hudChild("TravelButton")
+			return travelCard("FOREST") or hudChild("TravelButton")
 		end,
 		done = inBiome,
 	},
@@ -463,10 +566,22 @@ local STEPS = {
 	},
 	{
 		title = "Back to your base",
-		text = "Your new pet went straight home. Follow the arrow to your base!",
+		-- First Travel -> Lobby (bases live in the Lobby), then the arrow leads to the player's own base.
+		text = "Your new pet went straight home! Tap TRAVEL and pick the Lobby.",
+		liveText = function()
+			return if inLobby()
+				then "Welcome back to the Lobby! Now follow the arrow to your base."
+				else "Your new pet went straight home! Tap TRAVEL and pick the Lobby."
+		end,
 		icon = "pets",
+		ui = function()
+			if inLobby() then
+				return nil
+			end
+			return travelCard("LOBBY") or hudChild("TravelButton")
+		end,
 		world = function()
-			local b = myBase()
+			local b = inLobby() and myBase()
 			return b and b:GetPivot().Position + Vector3.new(0, 1, 0)
 		end,
 		done = function()
@@ -564,6 +679,9 @@ local function showStep(i: number)
 				setCardVisible(not hidden)
 			end
 			if not battling then
+				if s.liveText then
+					bodyLabel.Text = s.liveText()
+				end
 				uiTarget = if s.ui then s.ui() else nil
 				worldTarget = if s.world then s.world() else nil
 				if os.clock() - stepStarted > 0.8 and s.done() then
