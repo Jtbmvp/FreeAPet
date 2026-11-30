@@ -914,7 +914,14 @@ function DesignHud.Start()
 		{ key = "cameraShake", label = "Camera shake", value = (BattleSettings :: any).cameraShake == true },
 	})
 	Settings.Changed:Connect(function(key: string, value: boolean)
-		if key == "music" then
+		if key == "tutorial" then
+			local folder = ReplicatedStorage:FindFirstChild("Tutorial")
+			local replay = folder and folder:FindFirstChild("Replay")
+			if replay and replay:IsA("BindableEvent") then
+				Settings.CloseRequested:Fire()
+				replay:Fire()
+			end
+		elseif key == "music" then
 			music.Volume = if value then musicVolume else 0
 		elseif key == "sfx" then
 			sfx.Volume = if value then sfxVolume else 0
