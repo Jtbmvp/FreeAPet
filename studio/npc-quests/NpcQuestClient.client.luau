@@ -1,5 +1,5 @@
 --!nonstrict
--- NpcQuestClient (MIDAS, 2026-11-29): dialogue card, quest tracker, reward card (Cash + Capsules),
+-- NpcQuestClient (MIDAS, 2026-11-29): dialogue card, quest state for the HUD Quests panel, reward card (Cash + Capsules),
 -- NPC "!"/"?" markers and per-player quest items. Only asks the server
 -- (NpcQuests.Remotes.Action); the server decides everything.
 -- Style follows the game HUD (DesignUI Theme: dark outlined panels, Montserrat
@@ -401,34 +401,11 @@ local function lookOf(id: string)
 	return QUEST_LOOK[id] or { icon = "star", tint = C.White, grad = GRAD.Gold, item = "item" }
 end
 
-local tracker = Instance.new("Frame")
-tracker.Name = "Tracker"
-tracker.AnchorPoint = Vector2.new(1, 0)
-tracker.Position = UDim2.new(1, -10, 0, 120) -- placeTracker() puts it under the leaderboard
-tracker.Size = UDim2.fromOffset(170, 0) -- height follows the content (placeTracker)
-tracker.BackgroundTransparency = 1
-tracker.Visible = false
-tracker.Parent = stage
-
-local shadow = Instance.new("Frame")
-shadow.Name = "Shadow"
-shadow.Size = UDim2.fromScale(1, 1)
-shadow.Position = UDim2.fromOffset(0, 3)
-shadow.BackgroundColor3 = C.Outline
-shadow.BackgroundTransparency = 0.4
-shadow.ZIndex = 0
-shadow.Parent = tracker
-corner(shadow, 8)
-
-local face = Instance.new("Frame")
-face.Name = "Face"
-face.Size = UDim2.fromScale(1, 1)
-face.BackgroundColor3 = Color3.fromHex("28282A")
-face.BackgroundTransparency = 0.12
-face.ZIndex = 1
-face.Parent = tracker
-corner(face, 8)
-local studs = Instance.new("ImageLabel")
+-- (2026-11-30) The always-visible tracker under the leaderboard is gone: the HUD Quests button
+-- (DailyRewardClient) opens a full Quests panel. This script publishes the quest state to it
+-- through two local bindables in NpcQuestGui (GetQuestState / QuestStateChanged), and the panel's
+-- per-quest "Track" toggle sets the local attribute QuestUntracked_<id> read by the waypoints.
+local studs = Instance.new("ImageLabel") -- stud texture for the toast
 studs.Name = "Studs"
 studs.BackgroundTransparency = 1
 studs.Size = UDim2.fromScale(1, 1)
@@ -437,244 +414,39 @@ studs.ScaleType = Enum.ScaleType.Tile
 studs.TileSize = UDim2.fromOffset(18, 18)
 studs.ImageTransparency = 0.72
 studs.ZIndex = 1
-studs.Parent = face
 corner(studs, 8)
-local border = Instance.new("Frame")
-border.Name = "Border"
-border.Size = UDim2.fromScale(1, 1)
-border.BackgroundTransparency = 1
-border.ZIndex = 6
-border.Parent = tracker
-corner(border, 8)
-stroke(border, 2.5)
 
-local content = Instance.new("Frame")
-content.Name = "Content"
-content.BackgroundTransparency = 1
-content.Size = UDim2.fromScale(1, 0)
-content.AutomaticSize = Enum.AutomaticSize.Y
-content.ZIndex = 2
-content.Parent = tracker
-local contentList = Instance.new("UIListLayout")
-contentList.SortOrder = Enum.SortOrder.LayoutOrder
-contentList.Padding = UDim.new(0, 4)
-contentList.Parent = content
-local contentPad = Instance.new("UIPadding")
-contentPad.PaddingBottom = UDim.new(0, 6)
-contentPad.Parent = content
-
-local head = Instance.new("Frame")
-head.Name = "Head"
-head.Size = UDim2.new(1, 0, 0, 20)
-head.BackgroundColor3 = C.White
-head.ZIndex = 2
-head.LayoutOrder = 0
-head.Parent = content
-corner(head, 8)
-gradient(head, GRAD.Gold)
-local gloss = Instance.new("Frame")
-gloss.Name = "Gloss"
-gloss.BackgroundColor3 = C.White
-gloss.BackgroundTransparency = 0.72
-gloss.Position = UDim2.fromOffset(4, 2)
-gloss.Size = UDim2.new(1, -8, 0.4, 0)
-gloss.ZIndex = 3
-gloss.Parent = head
-corner(gloss, 6)
-local headIcon = Instance.new("ImageLabel")
-headIcon.BackgroundTransparency = 1
-headIcon.Image = Icons.star or ""
-headIcon.Position = UDim2.fromOffset(5, 1)
-headIcon.Size = UDim2.fromOffset(18, 18)
-headIcon.ZIndex = 4
-headIcon.Parent = head
-local trackerTitle = label(head, "Quests", FONT_TITLE, 11)
-trackerTitle.Position = UDim2.fromOffset(27, 0)
-trackerTitle.Size = UDim2.new(1, -60, 1, 0)
-trackerTitle.ZIndex = 4
-local titleStroke = trackerTitle:FindFirstChildOfClass("UIStroke")
-if titleStroke then
-	titleStroke.Thickness = 1.8
-end
-local countPill = Instance.new("Frame")
-countPill.Name = "Count"
-countPill.AnchorPoint = Vector2.new(1, 0.5)
-countPill.Position = UDim2.new(1, -5, 0.5, 0)
-countPill.Size = UDim2.fromOffset(22, 14)
-countPill.BackgroundColor3 = Color3.fromHex("E6E8EC")
-countPill.ZIndex = 4
-countPill.Parent = head
-corner(countPill, 7)
-stroke(countPill, 1.5)
-local countText = label(countPill, "0", FONT_NUM, 10, C.Outline)
-countText.Size = UDim2.fromScale(1, 1)
-countText.TextXAlignment = Enum.TextXAlignment.Center
-countText.ZIndex = 5
-local countStroke = countText:FindFirstChildOfClass("UIStroke")
-if countStroke then
-	countStroke.Enabled = false
+local function tracked(id: string): boolean
+	return player:GetAttribute("QuestUntracked_" .. id) ~= true
 end
 
-type Row = { frame: Frame, name: TextLabel, count: TextLabel, fill: Frame, fillGrad: UIGradient, check: ImageLabel, last: number? }
-local rows: { [string]: Row } = {}
-
-local function makeRow(id: string, order: number): Row
-	local npc = QuestData.Npcs[id]
-	local look = lookOf(id)
-	local f = Instance.new("Frame")
-	f.Name = id
-	f.BackgroundTransparency = 1
-	f.Size = UDim2.new(1, 0, 0, 30)
-	f.LayoutOrder = order
-	f.ZIndex = 2
-	f.Parent = content
-	local fpad = Instance.new("UIPadding")
-	fpad.PaddingLeft, fpad.PaddingRight = UDim.new(0, 6), UDim.new(0, 7)
-	fpad.Parent = f
-	local badge = Instance.new("Frame")
-	badge.Name = "Badge"
-	badge.Size = UDim2.fromOffset(26, 26)
-	badge.Position = UDim2.fromOffset(0, 2)
-	badge.BackgroundColor3 = C.White
-	badge.ZIndex = 3
-	badge.Parent = f
-	corner(badge, 7)
-	stroke(badge, 2)
-	gradient(badge, look.grad)
-	local img = Instance.new("ImageLabel")
-	img.BackgroundTransparency = 1
-	img.AnchorPoint = Vector2.new(0.5, 0.5)
-	img.Position = UDim2.fromScale(0.5, 0.5)
-	img.Size = UDim2.fromScale(0.82, 0.82)
-	img.Image = Icons[look.icon] or ""
-	img.ImageColor3 = look.tint
-	img.ScaleType = Enum.ScaleType.Fit
-	img.ZIndex = 4
-	img.Parent = badge
-	local name = label(f, npc.quest.label, FONT_TITLE, 9)
-	name.Position = UDim2.fromOffset(32, 1)
-	name.Size = UDim2.new(1, -32, 0, 14)
-	name.TextTruncate = Enum.TextTruncate.AtEnd
-	name.ZIndex = 3
-	local track = Instance.new("Frame")
-	track.Name = "Bar"
-	track.Position = UDim2.fromOffset(32, 15)
-	track.Size = UDim2.new(1, -32, 0, 12)
-	track.BackgroundColor3 = Color3.fromHex("15171C")
-	track.ZIndex = 3
-	track.Parent = f
-	corner(track, 5)
-	stroke(track, 1.5)
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.Size = UDim2.fromScale(0.06, 1)
-	fill.BackgroundColor3 = C.White
-	fill.ZIndex = 4
-	fill.Parent = track
-	corner(fill, 5)
-	local fillGrad = Instance.new("UIGradient")
-	fillGrad.Rotation = 90
-	fillGrad.Color = ColorSequence.new(GRAD.Gold[1], GRAD.Gold[2])
-	fillGrad.Parent = fill
-	local shine = Instance.new("Frame")
-	shine.BackgroundColor3 = C.White
-	shine.BackgroundTransparency = 0.65
-	shine.Position = UDim2.fromOffset(2, 1)
-	shine.Size = UDim2.new(1, -4, 0, 2)
-	shine.ZIndex = 5
-	shine.Parent = fill
-	corner(shine, 1)
-	local count = label(track, "0/0", FONT_NUM, 10, C.White)
-	count.Size = UDim2.fromScale(1, 1)
-	count.TextXAlignment = Enum.TextXAlignment.Center
-	count.ZIndex = 6
-	local check = Instance.new("ImageLabel")
-	check.Name = "Check"
-	check.BackgroundTransparency = 1
-	check.AnchorPoint = Vector2.new(1, 0.5)
-	check.Position = UDim2.new(1, 4, 0, 8)
-	check.Size = UDim2.fromOffset(16, 16)
-	check.Image = Icons.check or ""
-	check.Visible = false
-	check.ZIndex = 4
-	check.Parent = f
-	return { frame = f, name = name, count = count, fill = fill, fillGrad = fillGrad, check = check }
+local getState = Instance.new("BindableFunction")
+getState.Name = "GetQuestState"
+getState.OnInvoke = function()
+	return state
 end
-
--- The HUD leaderboard is always on the top right (DesignUI HUD): the tracker sits directly
--- under it (or under its collapsed tab), right-aligned and the same width, following tweens.
-local function placeTracker()
-	if not tracker.Visible then
-		return
-	end
-	local main = player.PlayerGui:FindFirstChild("FreeAPet")
-	local hud = main and main:FindFirstChild("HUD", true)
-	local board = hud and hud:FindFirstChild("Leaderboard")
-	local tab = hud and hud:FindFirstChild("LbTab")
-	local ref = if board and board:IsA("GuiObject") and board.Visible then board elseif tab and tab:IsA("GuiObject") and tab.Visible then tab else nil
-	local s = stageScale.Scale
-	local h = content.AbsoluteSize.Y / s
-	if ref then
-		local right = (ref.AbsolutePosition.X + ref.AbsoluteSize.X - stage.AbsolutePosition.X) / s
-		local bottom = (ref.AbsolutePosition.Y + ref.AbsoluteSize.Y - stage.AbsolutePosition.Y) / s
-		local width = if ref == board then ref.AbsoluteSize.X / s else 170
-		tracker.Position = UDim2.fromOffset(right, bottom + 8)
-		tracker.Size = UDim2.fromOffset(math.clamp(width, 150, 230), h)
-	else
-		tracker.Position = UDim2.new(1, -10, 0, 120)
-		tracker.Size = UDim2.fromOffset(170, h)
-	end
-end
-RunService.Heartbeat:Connect(placeTracker)
+getState.Parent = gui
+local stateChanged = Instance.new("BindableEvent")
+stateChanged.Name = "QuestStateChanged"
+stateChanged.Parent = gui
 
 local function refreshTracker()
 	local n, readyCount = 0, 0
-	for order, id in QuestData.Order do
-		local npc = QuestData.Npcs[id]
+	for _, id in QuestData.Order do
 		local view = state[id]
-		local show = view and (view.stage == "active" or view.stage == "ready")
-		local row = rows[id]
-		if show and not row then
-			row = makeRow(id, order)
-			rows[id] = row
-		end
-		if row then
-			row.frame.Visible = show == true
-			if show then
-				n += 1
-				local goal = math.max(tonumber(view.goal) or 1, 1)
-				local progress = math.clamp(tonumber(view.progress) or 0, 0, goal)
-				local ready = view.stage == "ready"
-				if ready then
-					readyCount += 1
-				end
-				local a = if ready then 1 else progress / goal
-				if row.last ~= a then
-					row.last = a
-					TweenService:Create(row.fill, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(math.max(a, 0.06), 1) }):Play()
-				end
-				local pair = if ready then GRAD.Green else GRAD.Gold
-				row.fillGrad.Color = ColorSequence.new(pair[1], pair[2])
-				row.check.Visible = ready
-				row.count.Text = if ready then "DONE" else `{progress}/{goal}`
-				row.name.Text = if ready then `Return to {npc.name}` else npc.quest.label
-				row.name.TextColor3 = if ready then C.Ok else C.White
-				row.name.Size = UDim2.new(1, if ready then -46 else -32, 0, 14)
+		if view and (view.stage == "active" or view.stage == "ready") then
+			n += 1
+			if view.stage == "ready" then
+				readyCount += 1
 			end
 		end
 	end
-	countText.Text = tostring(n)
-	-- HUD Quests button (DailyRewardClient) reads the counts and toggles QuestsHidden.
+	-- HUD Quests button (DailyRewardClient) shows these counts (red dot / "N ACTIVE").
 	player:SetAttribute("QuestActive", n)
 	player:SetAttribute("QuestReady", readyCount)
-	tracker.Visible = n > 0 and player:GetAttribute("InBattle") ~= true and player:GetAttribute("QuestsHidden") ~= true
-	placeTracker()
+	stateChanged:Fire(state)
 end
-player:GetAttributeChangedSignal("QuestsHidden"):Connect(function()
-	refreshTracker()
-end)
 player:GetAttributeChangedSignal("InBattle"):Connect(function()
-	refreshTracker()
 	if player:GetAttribute("InBattle") == true then
 		closeDialog(true)
 	end
@@ -769,16 +541,6 @@ local function showToast(id: string, title: string, sub: string, big: boolean)
 	end)
 end
 
-local function bumpRow(id: string)
-	local row = rows[id]
-	if not row then
-		return
-	end
-	local s = row.frame:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
-	s.Parent = row.frame
-	s.Scale = 1.08
-	TweenService:Create(s, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-end
 
 local firstState = true
 local function feedback(old: { [string]: any }, new: { [string]: any })
@@ -794,11 +556,9 @@ local function feedback(old: { [string]: any }, new: { [string]: any })
 			if view.stage == "ready" and wasStage == "active" then
 				playSfx("complete", 0.55)
 				showToast(id, `<font color="#6AE454">QUEST COMPLETE!</font>`, `Return to {npc.name} for your reward`, true)
-				bumpRow(id)
 			elseif view.stage == "active" and wasStage == "active" and (tonumber(view.progress) or 0) > (tonumber(before.progress) or 0) then
 				playSfx("pickup", 0.6)
 				showToast(id, `+1 {lookOf(id).item}`, `{npc.quest.label}  {view.progress}/{view.goal}`, false)
-				bumpRow(id)
 			elseif view.stage == "active" and wasStage ~= "active" then
 				playSfx("accept", 0.45)
 			end
@@ -1061,7 +821,7 @@ RunService.Heartbeat:Connect(function()
 	for id, npc in QuestData.Npcs do
 		local view = state[id]
 		local target: BasePart? = nil
-		if hrp and not hidden and view and view.stage == "active" and npc.quest.itemSet then
+		if hrp and not hidden and view and view.stage == "active" and tracked(id) and npc.quest.itemSet then
 			local best = math.huge
 			for _, item in itemList do
 				if item.set == npc.quest.itemSet and item.prompt.Enabled then
@@ -1074,7 +834,7 @@ RunService.Heartbeat:Connect(function()
 			if target and best < nearDist then
 				near, nearDist = target, best
 			end
-		elseif hrp and not hidden and view and view.stage == "ready" then
+		elseif hrp and not hidden and view and view.stage == "ready" and tracked(id) then
 			local room = string.gsub(npc.interior, "Interior$", "")
 			if inside == nil then
 				target = doorFor(npc)
@@ -1115,15 +875,6 @@ DialogRemote.OnClientEvent:Connect(function(message)
 		openDialog(message)
 	elseif message.kind == "accepted" then
 		closeDialog(false)
-		if tracker.Visible then
-			local s = Instance.new("UIScale")
-			s.Scale = 1.15
-			s.Parent = tracker
-			TweenService:Create(s, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-			task.delay(0.35, function()
-				s:Destroy()
-			end)
-		end
 	elseif message.kind == "reward" then
 		closeDialog(false)
 		showReward(message)

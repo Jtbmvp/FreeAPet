@@ -2,6 +2,7 @@
 -- DailyRewardClient (MIDAS, 2026-11-29): the 7-day reward calendar, the lucky wheel
 -- and their two HUD buttons. Built with the game's own DesignUI primitives (Html.panel,
 -- Html.plate, HudImages) so both panels look like the Store / Travel panels.
+--   Quests: the HUD Quests button opens the Quests panel (2026-11-30, replaces the tracker).
 --   HUD: small icon-only "Spin" and "Daily" buttons in one row to the left of the Settings gear, follow it
 --        (pins, fades); red dot when ready, otherwise a tiny HH:MM:SS countdown.
 --   Server decides everything (24 h after the last claim / free spin, server os.time);
@@ -152,6 +153,7 @@ local function makePanel(name: string, w: number, h: number, grad: any, title: s
 	return p
 end
 
+local refreshQuests -- quests panel (defined below the wheel)
 local function hidePanel()
 	if not openPanel or spinning then
 		return
@@ -481,19 +483,168 @@ local function playSpin(index: number, text: string, isBig: boolean)
 	end)
 end
 
+---------------------------------------------------------------- quests panel (2026-11-30)
+-- Opened by the HUD Quests button. One row per NPC quest (NpcQuests.QuestData order): badge,
+-- NPC + place, status line, progress bar, reward and a Track toggle (in-world waypoint) or the
+-- state stamp. State comes from NpcQuestClient through NpcQuestGui.GetQuestState /
+-- QuestStateChanged (local bindables); Track sets the local attribute QuestUntracked_<id>.
+local QuestData = require(ReplicatedStorage:WaitForChild("NpcQuests"):WaitForChild("QuestData"))
+local QUEST_UI = {
+	Igloo = { place = "Igloo", area = "on the Ice Island", short = "Ice Island", icon = "fx_sparkle", grad = G.Blue, goal = "Find %d Frost Crystals" },
+	Castle = { place = "Castle", area = "in the Kingdom", short = "Forgotten Kingdom", icon = "fx_glow", grad = G.Purple, goal = "Light %d Spirit Flames" },
+	Cabin = { place = "Cabin", area = "in the Forest", short = "Forest", icon = "pets", grad = G.Green, goal = "Catch %d wild pets" },
+	Pyramid = { place = "Pyramid", area = "in the Desert", short = "Desert", icon = "star", grad = G.Gold, goal = "Find %d Golden Scarabs" },
+}
+local QW, QH = 1240, 720
+local questsPanel = makePanel("Quests", QW, QH, G.Gold, "QUESTS", IMG.quest)
+questsPanel.CloseButton.Activated:Connect(hidePanel)
+local qBody = questsPanel.Body -- 1228 x 600
+local questState: any = {}
+type QuestRow = { face: Frame, status: TextLabel, bar: any, count: TextLabel, track: any, stamp: Frame, stampText: TextLabel, stampCheck: ImageLabel, shade: Frame }
+local questRows: { [string]: QuestRow } = {}
+local ROW_H, ROW_GAP = 132, 12
+for i, id in QuestData.Order do
+	local npc = QuestData.Npcs[id]
+	local ui = QUEST_UI[id] or { place = id, area = "", short = "", icon = "star", grad = G.Gold, goal = "%d " .. npc.quest.label }
+	local y = 14 + (i - 1) * (ROW_H + ROW_GAP)
+	local rowRoot = Html.make("Frame", qBody, { Name = id, Position = UDim2.fromOffset(24, y), Size = UDim2.fromOffset(1180, ROW_H) })
+	Html.box(rowRoot, { name = "Shadow", y = 5, w = 1180, h = ROW_H, bg = INK, r = 12, z = 1 })
+	local face = Html.box(rowRoot, { name = "Face", w = 1180, h = ROW_H, bg = "2E2F33", r = 12, z = 2 })
+	local clip = Html.make("Frame", face, { Name = "Clip", Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8), ClipsDescendants = true, ZIndex = 2 })
+	Html.studs(clip, 8).ImageTransparency = 0.7
+	local badge = Html.box(face, { name = "Badge", x = 16, y = 14, w = 104, h = 104, grad = ui.grad, r = 14, b = 5, bc = INK2, z = 4 })
+	Html.studs(badge, 10).ImageTransparency = 0.6
+	image(badge, Icons[ui.icon] or "", { x = 52, y = 52, w = 80, h = 80, anchor = Vector2.new(0.5, 0.5), z = 5 })
+	Html.label(face, {
+		name = "Who", rich = true, ts = 30, stroke = 7, x = 140, y = 8, w = 560, h = 38, ax = "Left", z = 5,
+		text = `{npc.name}  <font size="20" color="#CFCFD3">{string.upper(npc.title)}  ·  {ui.place}, {ui.short}</font>`,
+	})
+	local status = Html.label(face, { name = "Status", text = "", ts = 21, font = "Body", stroke = 4, color = C.Muted, x = 140, y = 46, w = 560, h = 28, ax = "Left", z = 5, rich = true })
+	local bar = Html.bar(face, { name = "Progress", x = 140, y = 80, w = 540, h = 36, r = 9, grad = G.Gold })
+	bar.Root.ZIndex = 5
+	local count = Html.label(bar.Root, { name = "Count", text = "", ts = 20, font = "Num", stroke = 5, z = 9 })
+	for _, d in bar.Root:GetDescendants() do
+		if d:IsA("GuiObject") and d ~= count then
+			d.ZIndex = math.max(d.ZIndex, 6)
+		end
+	end
+	-- reward
+	local rw = Html.box(face, { name = "Reward", x = 706, y = 14, w = 236, h = 104, bg = INK, alpha = 0.4, r = 10, z = 4 })
+	Html.label(rw, { text = "REWARD", ts = 17, stroke = 4, color = C.Gold, x = 0, y = 4, w = 236, h = 22, z = 5 })
+	image(rw, Icons.cash or "", { x = 6, y = 28, w = 50, h = 50, z = 5 })
+	Html.label(rw, { text = money(npc.reward.cash), ts = 24, font = "Num", stroke = 5, color = C.Cash, x = 56, y = 30, w = 100, h = 46, ax = "Left", z = 5 })
+	image(rw, Icons.capsule or "", { x = 152, y = 28, w = 46, h = 46, z = 5 })
+	Html.label(rw, { text = `x{npc.reward.capsules}`, ts = 24, font = "Num", stroke = 5, x = 194, y = 30, w = 42, h = 46, ax = "Left", z = 5 })
+	Html.label(rw, { text = "Cash + Capsules", ts = 15, font = "Body", stroke = 3, color = C.Muted, x = 0, y = 76, w = 236, h = 22, z = 5 })
+	-- right: Track toggle (active / ready) or a stamp (not started / completed)
+	local track = Html.plate(face, {
+		name = "Track", x = 962, y = 26, w = 196, h = 80, grad = G.Green, b = 4, r = 10, sh = 5, hi = 4, lo = 6,
+		text = "TRACKING", ts = 24, stroke = 6, press = 4, pressScale = 0.95,
+	})
+	track.Root.ZIndex = 6
+	track.Activated:Connect(function()
+		local key = "QuestUntracked_" .. id
+		player:SetAttribute(key, if player:GetAttribute(key) == true then nil else true)
+		SoundService:PlayLocalSound(tickSound)
+		refreshQuests()
+	end)
+	local stamp = Html.box(face, { name = "Stamp", x = 962, y = 34, w = 196, h = 64, grad = G.Grey, r = 32, b = 4, bc = INK2, z = 6 })
+	local stampCheck = image(stamp, Icons.check or "", { x = 6, y = 4, w = 56, h = 56, z = 7 })
+	local stampText = Html.label(stamp, { text = "", ts = 20, stroke = 5, x = 0, y = 0, w = 196, h = 64, z = 7 })
+	local shade = Html.box(face, { name = "Shade", w = 1180, h = ROW_H, bg = Color3.new(0, 0, 0), alpha = 0.55, r = 12, z = 3 })
+	Html.box(face, { name = "Border", w = 1180, h = ROW_H, r = 12, b = 4, bc = INK2, z = 10 })
+	questRows[id] = { face = face, status = status, bar = bar, count = count, track = track, stamp = stamp, stampText = stampText, stampCheck = stampCheck, shade = shade }
+end
+
+function refreshQuests()
+	for _, id in QuestData.Order do
+		local row = questRows[id]
+		local npc = QuestData.Npcs[id]
+		local ui = QUEST_UI[id] or { place = id, area = "", goal = "%d " .. npc.quest.label }
+		local view = questState[id] or {}
+		local stage = view.stage or "offer"
+		local goal = math.max(tonumber(view.goal) or npc.quest.goal, 1)
+		local progress = math.clamp(tonumber(view.progress) or 0, 0, goal)
+		local on = player:GetAttribute("QuestUntracked_" .. id) ~= true
+		local objective = string.format(ui.goal, goal)
+		row.shade.Visible = false
+		row.track.Root.Visible = stage == "active" or stage == "ready"
+		row.stamp.Visible = not row.track.Root.Visible
+		row.stampCheck.Visible = stage == "done"
+		if stage == "active" then
+			row.status.Text = `{objective} {ui.area}`
+			row.status.TextColor3 = C.White
+			row.bar:SetPct(progress / goal)
+			Html.grad(row.bar.Fill, G.Gold[1], G.Gold[2])
+			row.count.Text = `{progress}/{goal}`
+		elseif stage == "ready" then
+			row.status.Text = `Ready to claim! Return to {npc.name} in the {ui.place}`
+			row.status.TextColor3 = C.Ok
+			row.bar:SetPct(1)
+			Html.grad(row.bar.Fill, G.Green[1], G.Green[2])
+			row.count.Text = `{goal}/{goal}  READY`
+		elseif stage == "done" then
+			row.status.Text = `{objective}`
+			row.status.TextColor3 = C.Muted
+			row.bar:SetPct(1)
+			Html.grad(row.bar.Fill, G.GreenB[1], G.GreenB[2])
+			row.count.Text = "COMPLETED"
+			Html.grad(row.stamp, G.GreenB[1], G.GreenB[2])
+			row.stampText.Text = "    DONE"
+			row.shade.Visible = true
+		else
+			row.status.Text = `Not started: talk to {npc.name} in the {ui.place}`
+			row.status.TextColor3 = C.GoldLight
+			row.bar:SetPct(0)
+			row.count.Text = `0/{goal}`
+			Html.grad(row.stamp, G.Grey[1], G.Grey[2])
+			row.stampText.Text = "NOT STARTED"
+		end
+		if row.track.Root.Visible then
+			row.track:SetText(if on then "TRACKING" else "TRACK")
+			row.track:SetGrad(if on then G.Green else G.Grey)
+		end
+	end
+end
+
+task.spawn(function()
+	local qgui = player.PlayerGui:WaitForChild("NpcQuestGui", 60)
+	if not qgui then
+		return
+	end
+	local getState = qgui:WaitForChild("GetQuestState", 30)
+	local changed = qgui:WaitForChild("QuestStateChanged", 30)
+	if getState then
+		local ok, v = pcall(getState.Invoke, getState)
+		if ok and typeof(v) == "table" then
+			questState = v
+		end
+	end
+	if changed then
+		changed.Event:Connect(function(v)
+			if typeof(v) == "table" then
+				questState = v
+				refreshQuests()
+			end
+		end)
+	end
+	refreshQuests()
+end)
+refreshQuests()
+
 ---------------------------------------------------------------- HUD buttons (small, in a row left of the Settings gear)
 -- Same size and plate as the gear (64x64, no gloss / shine), icon only, on the gear's line and
 -- following its pin. The red dot says something is waiting; a tiny clock under each button
 -- counts down otherwise. Right to left: Settings, Spin (slot 1), Daily (slot 2), Quests (slot 3).
--- Quests toggles the NpcQuestClient tracker via local player attributes: QuestsHidden (set here),
--- QuestActive / QuestReady (counts, set by NpcQuestClient).
+-- Quests opens the Quests panel; its red dot / "N ACTIVE" read QuestActive / QuestReady
+-- (counts, local attributes set by NpcQuestClient).
 type Tile = { plate: any, status: TextLabel, dot: Frame, dotText: TextLabel, icon: ImageLabel }
 local tiles: { [string]: Tile } = {}
 local TILE, TILE_GAP, DOT = 64, 14, 24
 local TILE_DEFS = {
 	{ id = "Daily", img = IMG.gift, grad = G.Blue, slot = 2, panel = daily },
 	{ id = "Spin", img = IMG.wheel, grad = G.Purple, slot = 1, panel = wheelPanel },
-	{ id = "Quests", img = IMG.quest, grad = G.Orange, slot = 3 },
+	{ id = "Quests", img = IMG.quest, grad = G.Orange, slot = 3, panel = questsPanel },
 }
 
 local function findHud(): Frame?
@@ -516,11 +667,12 @@ local function makeTile(hud: Frame, def: any)
 	local dotText = Html.label(dot, { text = "!", ts = 17, stroke = 4, z = 31 })
 	dot.Visible = false
 	plate.Activated:Connect(function()
-		if not def.panel then -- Quests: show / hide the tracker under the leaderboard
-			player:SetAttribute("QuestsHidden", player:GetAttribute("QuestsHidden") ~= true)
-			refreshTiles()
-		elseif player:GetAttribute("InBattle") ~= true then
-			RequestRemote:FireServer("state")
+		if player:GetAttribute("InBattle") ~= true then
+			if def.panel == questsPanel then
+				refreshQuests()
+			else
+				RequestRemote:FireServer("state")
+			end
 			showPanel(def.panel)
 		end
 	end)
@@ -552,8 +704,7 @@ function refreshTiles()
 		q.dot.Visible = ready > 0
 		q.dotText.Text = if ready > 1 then tostring(math.min(ready, 9)) else "!"
 		q.status.Visible = ready == 0
-		q.status.Text = if player:GetAttribute("QuestsHidden") == true then "HIDDEN" elseif active > 0 then `{active} ACTIVE` else ""
-		q.icon.ImageTransparency = if player:GetAttribute("QuestsHidden") == true then 0.35 else 0
+		q.status.Text = if active > 0 then `{active} ACTIVE` else ""
 	end
 	local d = tiles.Daily
 	if d and state then
