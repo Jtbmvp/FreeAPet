@@ -1,6 +1,7 @@
 --!strict
 -- Cash-only prototype. Future products and Codes have no purchase/reward path.
 local P = require(script.Parent.HudPrimitives)
+local StoreController = require(script.Parent.Parent.Controllers.StoreController)
 local ActionState = require(script.Parent.HudActionState)
 local Shop = {}
 local function enable(button: GuiButton, value: boolean)
@@ -33,7 +34,7 @@ function Shop.Mount(container: Frame, api: any)
 	local title = P.Text(card, "Title", "Pet Capsule", 24)
 	title.Position = UDim2.fromOffset(124, 8)
 	title.Size = UDim2.new(1, -136, 0, 36)
-	local info = P.Text(card, "Description", "Buy one capsule for a future wild battle.", 16)
+	local info = P.Text(card, "Description", "Coming soon", 16)
 	info.TextWrapped = true
 	info.TextTruncate = Enum.TextTruncate.None
 	info.Position = UDim2.fromOffset(124, 48)
@@ -56,14 +57,15 @@ function Shop.Mount(container: Frame, api: any)
 	-- Disabled slots preserve the supplied structure; no SKU, price or activation handler.
 	for index = 1, 2 do
 		local placeholder = P.Frame(offers, `FutureProduct{index}`, P.colors.panel, 0.12)
+		placeholder.Visible = true -- future positions have no SKU or purchase action
 		P.Round(placeholder)
 		P.Stroke(placeholder)
 		placeholder.Position = UDim2.fromOffset(8, 316 + (index - 1) * 140)
 		placeholder.Size = UDim2.new(1, -16, 0, 124)
-		local productTitle = P.Text(placeholder, "Title", "Product", 20)
+		local productTitle = P.Text(placeholder, "Title", "Coming soon", 20)
 		productTitle.Position = UDim2.fromOffset(12, 8)
 		productTitle.Size = UDim2.new(1, -24, 0, 28)
-		local unavailable = P.Button(placeholder, "Unavailable", "Unavailable", P.colors.Settings)
+		local unavailable = P.Button(placeholder, "Unavailable", "Coming soon", P.colors.Settings)
 		unavailable.Position = UDim2.fromOffset(12, 56)
 		unavailable.Size = UDim2.new(1, -24, 0, 48)
 		enable(unavailable, false)
@@ -95,7 +97,7 @@ function Shop.Mount(container: Frame, api: any)
 	input.Active = false
 	input.Selectable = false
 	input.Parent = codes
-	local redeem = P.Button(codes, "Redeem", "Unavailable", P.colors.Settings)
+	local redeem = P.Button(codes, "Redeem", "Coming soon", P.colors.Settings)
 	redeem.Size = UDim2.new(1, 0, 0, 48)
 	enable(redeem, false)
 	redeem.Position = UDim2.fromOffset(0, 124)
@@ -109,9 +111,13 @@ function Shop.Mount(container: Frame, api: any)
 		if not alive or not visible then
 			return
 		end
-		codes.Visible = selected == "Codes"
-		offers.Visible = selected == "Offers"
-		note.Visible = selected == "Cash"
+		local state = StoreController.GetState()
+		local section = if state then state.section else "ItemShop"
+		tabs.Visible = false -- old tabs preserved; Nova binds StoreController.Tabs
+		codes.Visible = false
+		offers.Visible = section == "ItemShop"
+		note.Visible = section == "Cosmetics"
+		note.Text = "Coming soon"
 		local snapshot, pending, status = actions.Read()
 		local capsule = snapshot and snapshot.capsule
 		local valid = type(capsule) == "table"
@@ -120,7 +126,7 @@ function Shop.Mount(container: Frame, api: any)
 			and type(capsule.priceVersion) == "string"
 			and #capsule.priceVersion > 0
 			and #capsule.priceVersion <= 64
-		cost.Text = if valid then `Fixed price: ${capsule.unitPrice} Cash / capsule` else "Loading price…"
+		cost.Text = if valid then `${capsule.unitPrice}` else "Loading price…"
 		stock.Text = if capsule and ActionState.Integer(capsule.stock)
 			then `Owned: {capsule.stock}`
 			else "Owned: —"
@@ -130,7 +136,7 @@ function Shop.Mount(container: Frame, api: any)
 			then (if pending.kind == "buyCapsule" then "Checking purchase…" else "Action in progress…")
 			elseif canBuy then `Buy 1 · ${capsule.unitPrice} Cash`
 			elseif status == "Loading" then "Loading…"
-			else "Unavailable"
+			else "Coming soon"
 		statusText.Text = if pending
 			then (if pending.phase == "Unknown"
 				then ActionState.Message("TIMEOUT")
@@ -140,6 +146,7 @@ function Shop.Mount(container: Frame, api: any)
 			elseif capsule.canBuy ~= true then ActionState.Message(capsule.reasonCode or "UNAVAILABLE")
 			else feedback
 	end
+
 	buy.Activated:Connect(function()
 		local snapshot = actions.Read()
 		if not visible or not snapshot or not snapshot.capsule or snapshot.capsule.canBuy ~= true then
@@ -167,6 +174,7 @@ function Shop.Mount(container: Frame, api: any)
 				end
 				-- Cash and stock always come from the next authoritative snapshot/attributes.
 				actions.Refresh(true)
+				StoreController.Refresh()
 			end
 		)
 	end)
@@ -182,10 +190,17 @@ function Shop.Mount(container: Frame, api: any)
 			end
 		end)
 	end
+	tabs.Visible, codes.Visible, note.Visible = false, false, false
+	local stopStore = StoreController.Observe(function()
+		refresh()
+	end)
 	local unsubscribe = actions.Subscribe(refresh)
 	return {
 		Show = function()
 			visible = true
+			if not StoreController.GetState() then
+				StoreController.Open("ItemShop")
+			end
 			refresh()
 			actions.Refresh(true)
 		end,
@@ -202,6 +217,7 @@ function Shop.Mount(container: Frame, api: any)
 			visible = false
 			input:ReleaseFocus()
 			unsubscribe()
+			stopStore()
 		end,
 	}
 end
