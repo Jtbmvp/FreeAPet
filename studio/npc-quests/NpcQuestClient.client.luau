@@ -676,6 +676,13 @@ local function attachMarker(id: string, model: Model)
 	billboard.AlwaysOnTop = true
 	billboard.Size = UDim2.fromOffset(40, 40)
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, 4.6, 0)
+	-- Stack just above the NPC nameplate in screen pixels, so it never overlaps at any distance.
+	local plate = head:FindFirstChild("Nameplate")
+	if plate and plate:IsA("BillboardGui") and plate.Size.Y.Scale == 0 then
+		local plateTop = (plate.SizeOffset.Y + 0.5) * plate.Size.Y.Offset
+		billboard.StudsOffsetWorldSpace = plate.StudsOffsetWorldSpace
+		billboard.SizeOffset = Vector2.new(0, (plateTop + 2 + 20) / 40)
+	end
 	billboard.MaxDistance = 80
 	billboard.Parent = gui
 	local text = Instance.new("TextLabel")

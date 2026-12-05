@@ -219,9 +219,12 @@ do -- Igloo: Mr. Frost, snowman fisher (v3 2026-12-05: smooth ellipsoid snow, mo
 	nameplate(m, "Mr. Frost", "Snowman", rgb(127, 208, 255))
 	m.Head.Nameplate.AlwaysOnTop = true -- the hat crown would otherwise clip the text
 	m.Parent = room
-	-- v3: player-sized (hat top ~5.4 studs); nameplate just above the hat crown
-	m:ScaleTo(0.475)
-	m.Head.Nameplate.StudsOffsetWorldSpace = V(0, 1.6, 0)
+	-- v4: ~20% bigger than v3; nameplate sits right on the hat: SizeOffset lifts the gui by
+	-- half its height so its bottom edge rests 0.15 studs above the crown top.
+	m:ScaleTo(0.57)
+	local crown = m.Head
+	crown.Nameplate.SizeOffset = Vector2.new(0, 0.5)
+	crown.Nameplate.StudsOffsetWorldSpace = V(0, crown.Size.X / 2 + 0.15, 0)
 end
 
 adopt(I.CastleInterior, "Sir Gareth", "Ghost Knight", rgb(160, 240, 255), V(-83.5, -399.445, 3551), V(-121, 0, 3551))
