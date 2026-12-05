@@ -19,7 +19,7 @@ local MUFFLE = TweenInfo.new(0.8, Enum.EasingStyle.Sine)
 
 -- Roblox licensed library (APM / DistroKid), free for any experience.
 local TRACKS = {
-	lobby = { id = 1839821481, volume = 0.45 }, -- Optimistic Side (APM, 103 s): cheerful
+	lobby = { id = 70622209519675, volume = 0.45 }, -- Frosty The Snowman (user pick, 2026-12-05)
 	forest = { id = 9043255712, volume = 0.5 }, -- Growing Sunshine (APM, 147 s): uplifting nature orchestral (Awakening Forest was near-silent)
 	desert = { id = 138183693923881, volume = 0.4 }, -- Mystic Sunset in the Arabian Desert
 	ice = { id = 136327943700357, volume = 0.45 }, -- Snowlight Promise (65 s): gentle wintry
