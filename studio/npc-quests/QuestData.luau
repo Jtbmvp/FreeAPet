@@ -42,8 +42,8 @@ QuestData.Npcs = {
 	Igloo = {
 		id = "Igloo",
 		interior = "IglooInterior",
-		name = "Old Nuka",
-		title = "Ice Fisher",
+		name = "Mr. Frost",
+		title = "Snowman Fisher",
 		reward = { cash = 750, capsules = 2 },
 		accent = Color3.fromHex("7FD0FF"),
 		quest = {
@@ -52,14 +52,14 @@ QuestData.Npcs = {
 		},
 		lines = {
 			offer = {
-				"Brrr... come in, come in! Warm your paws by the fire.",
-				"A snowstorm blew my 5 Frost Crystals all over the ice island. Without them my fire won't last the night!",
+				"Well hello there! Don't mind me, I'm just keeping my distance from the fire.",
+				"A snowstorm blew my 5 Frost Crystals all over the ice island. They keep me frosty - without them I'll melt into a puddle!",
 				"Bring them back and I'll share my savings with you: Cash and some Pet Capsules!",
 			},
 			active = "The Frost Crystals glow blue in the snow. Look all around the ice island!",
-			ready = "You found all five! The fire is roaring again. A promise is a promise...",
+			ready = "You found all five! I feel colder already... wonderful! A promise is a promise...",
 			reward = "Here, take this Cash and these Pet Capsules. Go catch yourself a new friend!",
-			done = "Thank you, friend! The igloo hasn't been this cosy in years.",
+			done = "Thank you, friend! I'm frosty and fresh, and the fish are biting.",
 		},
 	},
 	Castle = {

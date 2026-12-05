@@ -29,6 +29,7 @@ local ActionRemote = Remotes:WaitForChild("Action") :: RemoteEvent -- client -> 
 local StateRemote = Remotes:WaitForChild("State") :: RemoteEvent -- server -> client
 
 local IDLE_ANIMATION = "rbxassetid://507766388" -- Roblox R15 idle
+local IDLE_ANIMATION_R6 = "rbxassetid://180435571" -- Roblox R6 idle
 
 type Session = { npcId: string, stage: string, at: number }
 local sessions: { [Player]: Session } = {}
@@ -292,7 +293,7 @@ local function setupNpc(npcId: string, model: Model)
 		local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
 		animator.Parent = humanoid
 		local animation = Instance.new("Animation")
-		animation.AnimationId = IDLE_ANIMATION
+		animation.AnimationId = if humanoid.RigType == Enum.HumanoidRigType.R6 then IDLE_ANIMATION_R6 else IDLE_ANIMATION
 		local ok, track = pcall(function()
 			return (animator :: Animator):LoadAnimation(animation)
 		end)
@@ -301,6 +302,20 @@ local function setupNpc(npcId: string, model: Model)
 			track.Priority = Enum.AnimationPriority.Idle
 			track:Play(0.3, 1, model:GetAttribute("IdleSpeed") or 0.9)
 		end
+	elseif model:GetAttribute("IdleSway") then
+		-- Non-rig NPC (snowman): anchored root, parts welded; gentle bob + sway.
+		local base = root.CFrame
+		local amount = model:GetAttribute("IdleSway") :: number
+		task.spawn(function()
+			local t0 = os.clock()
+			while root.Parent do
+				local t = os.clock() - t0
+				root.CFrame = base
+					* CFrame.new(0, math.abs(math.sin(t * 1.6)) * 0.18 * amount, 0)
+					* CFrame.Angles(0, 0, math.sin(t * 0.8) * math.rad(3) * amount)
+				task.wait(1 / 20)
+			end
+		end)
 	end
 end
 

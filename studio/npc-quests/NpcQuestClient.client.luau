@@ -664,8 +664,8 @@ local function refreshMarkers()
 end
 
 local function attachMarker(id: string, model: Model)
-	local head = model:FindFirstChild("Head") :: BasePart?
-	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local head = model:WaitForChild("Head", 30) :: BasePart?
+	local root = model:WaitForChild("HumanoidRootPart", 30) :: BasePart?
 	if not head or not root then
 		return
 	end
