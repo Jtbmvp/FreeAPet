@@ -93,7 +93,7 @@ local function adopt(room, userName, title, accent, pos, lookAt)
 	return m
 end
 
-do -- Igloo: Mr. Frost, snowman fisher (v2 2026-12-05: smooth ellipsoid snow, mound base, ice hole, held rod, wooden bucket)
+do -- Igloo: Mr. Frost, snowman fisher (v3 2026-12-05: smooth ellipsoid snow, mound base, player-sized, no rod)
 	local room = I.IglooInterior
 	local old = room:FindFirstChild("QuestNpc")
 	if old then old:Destroy() end
@@ -101,7 +101,7 @@ do -- Igloo: Mr. Frost, snowman fisher (v2 2026-12-05: smooth ellipsoid snow, mo
 	local m = Instance.new("Model")
 	m.Name = "QuestNpc"
 	m:SetAttribute("NpcSource", "Snowman")
-	m:SetAttribute("IdleSway", 1) -- NpcQuestServer sways the root, bobs RodRoot and Bobber
+	m:SetAttribute("IdleSway", 1) -- NpcQuestServer sways the root
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local function anchor(name, cf)
 		local p = Instance.new("Part")
@@ -143,33 +143,10 @@ do -- Igloo: Mr. Frost, snowman fisher (v2 2026-12-05: smooth ellipsoid snow, mo
 	end
 	local Z90 = R(0, 0, 90)
 
-	-- static ground: snow mound blending into the floor, ice-fishing hole, bucket
+	-- static ground: snow mound blending into the floor
 	E("Mound", V(7.6, 1.5, 7.2), CFrame.new(0, 0, 0.2), MOUND)
 	for _, l in { { -2.9, 1.9, 1.8 }, { 2.6, 2.3, 1.5 }, { -1.4, -3.0, 1.3 }, { 3.2, -0.6, 1.2 } } do
 		E("MoundLump", V(l[3] * 1.3, l[3] * 0.45, l[3]), CFrame.new(l[1], 0, l[2]) * R(0, l[1] * 20, 0), MOUND)
-	end
-	local hole = CFrame.new(4.4, 0, -2.6)
-	P("HoleWater", CY, V(0.1, 2.0, 2.0), hole * CFrame.new(0, 0.03, 0) * Z90, rgb(46, 120, 178))
-	P("HoleDeep", CY, V(0.1, 1.3, 1.3), hole * CFrame.new(0, 0.05, 0) * Z90, rgb(24, 78, 140))
-	for i = 0, 9 do
-		local a = i / 10 * math.pi * 2
-		E("HoleRim", V(0.9, 0.42, 0.62), hole * R(0, math.deg(a), 0) * CFrame.new(1.15, 0.05, 0) * R(0, 90, 0), MOUND)
-	end
-	local bob = P("Bobber", B, V(0.34, 0.34, 0.34), hole * CFrame.new(0.15, 0.12, 0.1), RED)
-	P("BobberCap", B, V(0.2, 0.2, 0.2), hole * CFrame.new(0.15, 0.3, 0.1), Color3.new(1, 1, 1), bob)
-	local bobAtt = Instance.new("Attachment")
-	bobAtt.Name, bobAtt.Position, bobAtt.Parent = "LineEnd", V(0, 0.22, 0), bob
-
-	local bk = CFrame.new(-3.1, 0.85, -1.7) * R(0, 20, 0)
-	P("Bucket", CY, V(1.25, 1.45, 1.45), bk * Z90, WOOD)
-	P("BucketBand", CY, V(0.14, 1.5, 1.5), bk * CFrame.new(0, 0.38, 0) * Z90, WOOD2)
-	P("BucketBand", CY, V(0.14, 1.5, 1.5), bk * CFrame.new(0, -0.38, 0) * Z90, WOOD2)
-	P("BucketWater", CY, V(0.06, 1.3, 1.3), bk * CFrame.new(0, 0.5, 0) * Z90, rgb(120, 190, 235))
-	for _, f in { { -0.25, 0.1, -18, rgb(110, 172, 226) }, { 0.28, -0.15, 22, rgb(250, 160, 80) } } do
-		local fc = bk * CFrame.new(f[1], 0.85, f[2]) * R(0, 0, f[3])
-		E("BucketFish", V(0.32, 0.8, 0.42), fc, f[4])
-		P("FishTail", BL, V(0.06, 0.3, 0.45), fc * CFrame.new(0, 0.5, 0) * R(30, 0, 0), f[4])
-		P("FishTail", BL, V(0.06, 0.3, 0.45), fc * CFrame.new(0, 0.5, 0) * R(-30, 0, 0), f[4])
 	end
 
 	-- body (welded to root, sways)
@@ -226,42 +203,25 @@ do -- Igloo: Mr. Frost, snowman fisher (v2 2026-12-05: smooth ellipsoid snow, mo
 	P("HollyLeaf", BL, V(0.42, 0.06, 0.2), hat * CFrame.new(0.28, 0.32, -0.88) * R(10, 30, 20), rgb(40, 140, 64), root)
 	P("HollyLeaf", BL, V(0.42, 0.06, 0.2), hat * CFrame.new(0.88, 0.38, -0.5) * R(-10, 60, -20), rgb(40, 140, 64), root)
 
-	-- stick arms: left waving, right holding the rod
+	-- stick arms: left waving, right relaxed
 	local lsh, lend = V(-1.5, 6.3, -0.1), V(-3.25, 7.55, -0.35)
 	S("ArmL", lsh, lend, 0.2, STICK, root)
 	S("TwigL", lend, lend + V(-0.35, 0.55, 0), 0.12, STICK, root)
 	S("TwigL", lend, lend + V(-0.62, 0.05, -0.05), 0.12, STICK, root)
 	local lmid = lsh:Lerp(lend, 0.62)
 	S("TwigL", lmid, lmid + V(0.05, 0.55, -0.05), 0.11, STICK, root)
-	local hand = V(3.0, 5.55, -1.35)
-	S("ArmR", V(1.5, 6.2, -0.25), hand, 0.2, STICK, root)
-
-	local rodRoot = anchor("RodRoot", CFrame.new(hand))
-	local tip = V(4.55, 8.3, -2.75)
-	local dir = (tip - hand).Unit
-	local butt = hand - dir * 0.75
-	S("Rod", butt, tip, 0.11, rgb(92, 60, 36), rodRoot)
-	S("RodTip", tip - dir * 1.2, tip, 0.07, rgb(230, 70, 60), rodRoot)
-	S("RodGrip", butt, hand + dir * 0.45, 0.24, rgb(214, 170, 116), rodRoot)
-	local reelC = hand + dir * 0.75 + V(0, 0, 0.18)
-	P("Reel", CY, V(0.16, 0.42, 0.42), CFrame.lookAt(reelC, reelC + V(1, 0, 0)) * R(0, 90, 0), rgb(190, 196, 206), rodRoot, Enum.Material.Metal)
-	-- twig fingers wrapped around the grip (welded to the rod so they bob with it)
-	S("TwigR", hand, hand + V(0.05, -0.32, -0.28), 0.12, STICK, rodRoot)
-	S("TwigR", hand, hand + V(0.32, 0.05, -0.28), 0.12, STICK, rodRoot)
-	local tipAtt = Instance.new("Attachment")
-	tipAtt.Name, tipAtt.Parent = "LineStart", rodRoot
-	tipAtt.WorldPosition = (base * CFrame.new(tip)).Position
-	local beam = Instance.new("Beam")
-	beam.Name, beam.Attachment0, beam.Attachment1 = "Line", tipAtt, bobAtt
-	beam.Width0, beam.Width1, beam.FaceCamera, beam.Segments = 0.045, 0.045, true, 1
-	beam.Color, beam.LightInfluence, beam.Transparency = ColorSequence.new(Color3.fromRGB(245, 245, 245)), 0, NumberSequence.new(0.1)
-	beam.Parent = rodRoot
+	local rsh, rend = V(1.5, 6.2, -0.1), V(3.1, 4.9, -0.45)
+	S("ArmR", rsh, rend, 0.2, STICK, root)
+	S("TwigR", rend, rend + V(0.45, -0.35, 0), 0.12, STICK, root)
+	S("TwigR", rend, rend + V(0.5, 0.15, -0.05), 0.12, STICK, root)
 
 	m.Head.CanQuery = true
-	nameplate(m, "Mr. Frost", "Snowman Fisher", rgb(127, 208, 255))
-	m.Head.Nameplate.StudsOffsetWorldSpace = V(0, 2.6, 0)
+	nameplate(m, "Mr. Frost", "Snowman", rgb(127, 208, 255))
 	m.Head.Nameplate.AlwaysOnTop = true -- the hat crown would otherwise clip the text
 	m.Parent = room
+	-- v3: player-sized (hat top ~5.4 studs); nameplate just above the hat crown
+	m:ScaleTo(0.475)
+	m.Head.Nameplate.StudsOffsetWorldSpace = V(0, 1.6, 0)
 end
 
 adopt(I.CastleInterior, "Sir Gareth", "Ghost Knight", rgb(160, 240, 255), V(-83.5, -399.445, 3551), V(-121, 0, 3551))
