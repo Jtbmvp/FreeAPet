@@ -304,15 +304,27 @@ local function setupNpc(npcId: string, model: Model)
 		end
 	elseif model:GetAttribute("IdleSway") then
 		-- Non-rig NPC (snowman): anchored root, parts welded; gentle bob + sway.
+		-- Optional anchored RodRoot (rod welded to it) follows the body and bobs; optional Bobber floats.
 		local base = root.CFrame
 		local amount = model:GetAttribute("IdleSway") :: number
+		local rod = model:FindFirstChild("RodRoot") :: BasePart?
+		local rodOffset = rod and base:ToObjectSpace(rod.CFrame)
+		local bobber = model:FindFirstChild("Bobber") :: BasePart?
+		local bobberBase = bobber and bobber.CFrame
 		task.spawn(function()
 			local t0 = os.clock()
 			while root.Parent do
 				local t = os.clock() - t0
-				root.CFrame = base
-					* CFrame.new(0, math.abs(math.sin(t * 1.6)) * 0.18 * amount, 0)
-					* CFrame.Angles(0, 0, math.sin(t * 0.8) * math.rad(3) * amount)
+				local body = base
+					* CFrame.new(0, math.sin(t * 1.4) * 0.06 * amount, 0)
+					* CFrame.Angles(0, 0, math.sin(t * 0.8) * math.rad(2) * amount)
+				root.CFrame = body
+				if rod and rodOffset then
+					rod.CFrame = body * rodOffset * CFrame.Angles(math.sin(t * 2.1) * math.rad(3) * amount, 0, 0)
+				end
+				if bobber and bobberBase then
+					bobber.CFrame = bobberBase * CFrame.new(0, math.sin(t * 2.6) * 0.05 * amount, 0)
+				end
 				task.wait(1 / 20)
 			end
 		end)

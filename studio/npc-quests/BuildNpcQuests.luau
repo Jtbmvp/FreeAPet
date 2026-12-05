@@ -33,13 +33,13 @@ end
 local I = workspace.Map.Interiors
 local function nameplate(m, name, title, accent)
 	local b = Instance.new("BillboardGui")
-	b.Name, b.Adornee, b.Size = "Nameplate", m.Head, UDim2.fromOffset(200, 46)
+	b.Name, b.Adornee, b.Size = "Nameplate", m.Head, UDim2.fromOffset(240, 50)
 	b.StudsOffsetWorldSpace, b.MaxDistance, b.LightInfluence = V(0, 2.6, 0), 60, 0
 	b.Parent = m.Head
 	local function line(text, y, h, color, thick)
 		local t = Instance.new("TextLabel")
 		t.BackgroundTransparency = 1
-		t.Position, t.Size = UDim2.fromScale(0, y), UDim2.new(1, 0, h, 0)
+		t.Position, t.Size = UDim2.fromScale(0.06, y), UDim2.new(0.88, 0, h, 0)
 		t.FontFace = Font.fromName("Montserrat", Enum.FontWeight.Heavy)
 		t.TextScaled, t.Text, t.TextColor3 = true, text, color
 		t.Parent = b
@@ -93,88 +93,174 @@ local function adopt(room, userName, title, accent, pos, lookAt)
 	return m
 end
 
-do -- Igloo: Mr. Frost, snowman fisher (3 snowballs, coal face, carrot, scarf, top hat, stick arms, rod, bucket)
+do -- Igloo: Mr. Frost, snowman fisher (v2 2026-12-05: smooth ellipsoid snow, mound base, ice hole, held rod, wooden bucket)
 	local room = I.IglooInterior
 	local old = room:FindFirstChild("QuestNpc")
 	if old then old:Destroy() end
-	local base = CFrame.new(630, -399.76, 4566) -- front = -Z (faces the entrance)
+	local base = CFrame.new(630, -400, 4569.5) -- front = -Z (faces the entrance); behind the grey pelt rug
 	local m = Instance.new("Model")
 	m.Name = "QuestNpc"
 	m:SetAttribute("NpcSource", "Snowman")
-	m:SetAttribute("IdleSway", 1) -- NpcQuestServer bobs/sways the anchored root
+	m:SetAttribute("IdleSway", 1) -- NpcQuestServer sways the root, bobs RodRoot and Bobber
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	local root = Instance.new("Part")
-	root.Name, root.Size, root.Transparency = "HumanoidRootPart", V(2, 0.2, 2), 1
-	root.Anchored, root.CanCollide, root.CFrame = true, false, base
-	root.Parent = m
+	local function anchor(name, cf)
+		local p = Instance.new("Part")
+		p.Name, p.Size, p.Transparency = name, V(0.2, 0.2, 0.2), 1
+		p.Anchored, p.CanCollide, p.CanQuery, p.CFrame = true, false, false, base * cf
+		p.Parent = m
+		return p
+	end
+	local root = anchor("HumanoidRootPart", CFrame.new())
+	root.Size = V(2, 0.2, 2)
 	m.PrimaryPart = root
-	local SNOW, COAL = rgb(244, 248, 255), rgb(30, 30, 34)
-	local RED, CREAM, HAT = rgb(214, 48, 52), rgb(255, 236, 200), rgb(38, 36, 44)
-	local SAND, FABRIC = Enum.Material.Sand, Enum.Material.Fabric
+	local SNOW, MOUND, COAL = rgb(247, 250, 255), rgb(238, 245, 255), rgb(34, 34, 40)
+	local RED, CREAM, HAT = rgb(212, 44, 52), rgb(255, 240, 214), rgb(32, 32, 40)
+	local STICK, WOOD, WOOD2 = rgb(112, 74, 46), rgb(176, 118, 66), rgb(128, 82, 44)
 	local B, CY, BL = Enum.PartType.Ball, Enum.PartType.Cylinder, Enum.PartType.Block
-	local function P(name, shape, size, cf, color, mat)
+	-- to: part to weld to (nil = anchored, static)
+	local function P(name, shape, size, cf, color, to, mat)
 		local p = Instance.new("Part")
 		p.Name, p.Shape, p.Size, p.CFrame, p.Color = name, shape, size, base * cf, color
 		p.Material = mat or Enum.Material.SmoothPlastic
 		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-		p.Anchored, p.CanCollide, p.CanQuery = false, false, false
+		p.CanCollide, p.CanQuery, p.CastShadow = false, false, true
+		p.Anchored = to == nil
 		p.Parent = m
-		local w = Instance.new("WeldConstraint")
-		w.Part0, w.Part1, w.Parent = root, p, p
+		if to then
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1, w.Parent = to, p, p
+		end
 		return p
 	end
+	local function E(name, size, cf, color, to, mat) -- ellipsoid
+		local p = P(name, BL, size, cf, color, to, mat)
+		local sm = Instance.new("SpecialMesh")
+		sm.MeshType, sm.Parent = Enum.MeshType.Sphere, p
+		return p
+	end
+	local function S(name, a, b, d, color, to) -- stick from a to b (local positions)
+		return P(name, CY, V((b - a).Magnitude, d, d), CFrame.lookAt((a + b) / 2, b) * R(0, 90, 0), color, to)
+	end
 	local Z90 = R(0, 0, 90)
-	P("BottomBall", B, V(4.6, 4.6, 4.6), CFrame.new(0, 2.1, 0), SNOW, SAND)
-	P("MiddleBall", B, V(3.4, 3.4, 3.4), CFrame.new(0, 5.0, 0), SNOW, SAND)
-	P("SnowHead", B, V(2.6, 2.6, 2.6), CFrame.new(0, 7.4, 0), SNOW, SAND).CanQuery = true
-	local col = P("Collider", BL, V(4, 8, 4), CFrame.new(0, 4, 0), SNOW)
+
+	-- static ground: snow mound blending into the floor, ice-fishing hole, bucket
+	E("Mound", V(7.6, 1.5, 7.2), CFrame.new(0, 0, 0.2), MOUND)
+	for _, l in { { -2.9, 1.9, 1.8 }, { 2.6, 2.3, 1.5 }, { -1.4, -3.0, 1.3 }, { 3.2, -0.6, 1.2 } } do
+		E("MoundLump", V(l[3] * 1.3, l[3] * 0.45, l[3]), CFrame.new(l[1], 0, l[2]) * R(0, l[1] * 20, 0), MOUND)
+	end
+	local hole = CFrame.new(4.4, 0, -2.6)
+	P("HoleWater", CY, V(0.1, 2.0, 2.0), hole * CFrame.new(0, 0.03, 0) * Z90, rgb(46, 120, 178))
+	P("HoleDeep", CY, V(0.1, 1.3, 1.3), hole * CFrame.new(0, 0.05, 0) * Z90, rgb(24, 78, 140))
+	for i = 0, 9 do
+		local a = i / 10 * math.pi * 2
+		E("HoleRim", V(0.9, 0.42, 0.62), hole * R(0, math.deg(a), 0) * CFrame.new(1.15, 0.05, 0) * R(0, 90, 0), MOUND)
+	end
+	local bob = P("Bobber", B, V(0.34, 0.34, 0.34), hole * CFrame.new(0.15, 0.12, 0.1), RED)
+	P("BobberCap", B, V(0.2, 0.2, 0.2), hole * CFrame.new(0.15, 0.3, 0.1), Color3.new(1, 1, 1), bob)
+	local bobAtt = Instance.new("Attachment")
+	bobAtt.Name, bobAtt.Position, bobAtt.Parent = "LineEnd", V(0, 0.22, 0), bob
+
+	local bk = CFrame.new(-3.1, 0.85, -1.7) * R(0, 20, 0)
+	P("Bucket", CY, V(1.25, 1.45, 1.45), bk * Z90, WOOD)
+	P("BucketBand", CY, V(0.14, 1.5, 1.5), bk * CFrame.new(0, 0.38, 0) * Z90, WOOD2)
+	P("BucketBand", CY, V(0.14, 1.5, 1.5), bk * CFrame.new(0, -0.38, 0) * Z90, WOOD2)
+	P("BucketWater", CY, V(0.06, 1.3, 1.3), bk * CFrame.new(0, 0.5, 0) * Z90, rgb(120, 190, 235))
+	for _, f in { { -0.25, 0.1, -18, rgb(110, 172, 226) }, { 0.28, -0.15, 22, rgb(250, 160, 80) } } do
+		local fc = bk * CFrame.new(f[1], 0.85, f[2]) * R(0, 0, f[3])
+		E("BucketFish", V(0.32, 0.8, 0.42), fc, f[4])
+		P("FishTail", BL, V(0.06, 0.3, 0.45), fc * CFrame.new(0, 0.5, 0) * R(30, 0, 0), f[4])
+		P("FishTail", BL, V(0.06, 0.3, 0.45), fc * CFrame.new(0, 0.5, 0) * R(-30, 0, 0), f[4])
+	end
+
+	-- body (welded to root, sways)
+	E("BottomBall", V(4.8, 4.3, 4.8), CFrame.new(0, 2.55, 0), SNOW, root)
+	E("MiddleBall", V(3.6, 3.3, 3.6), CFrame.new(0, 5.75, 0), SNOW, root)
+	E("SnowHead", V(2.8, 2.7, 2.8), CFrame.new(0, 8.3, 0), SNOW, root).CanQuery = true
+	local col = P("Collider", BL, V(4, 9, 4), CFrame.new(0, 4.5, 0), SNOW, root)
 	col.Transparency, col.CanCollide, col.CanQuery = 1, true, true
-	P("Drift", CY, V(0.6, 5.6, 5.6), CFrame.new(0, 0.3, 0) * Z90, rgb(232, 240, 252), SAND)
-	for _, x in { -0.5, 0.5 } do
-		P("Eye", B, V(0.38, 0.38, 0.38), CFrame.new(x, 7.75, -1.18), COAL)
-		P("EyeShine", B, V(0.12, 0.12, 0.12), CFrame.new(x + 0.07, 7.84, -1.34), Color3.new(1, 1, 1), Enum.Material.Neon)
+	for _, x in { -0.48, 0.48 } do
+		E("Eye", V(0.34, 0.42, 0.2), CFrame.new(x, 8.62, -1.26) * R(0, -x * 40, 0), COAL, root)
+		P("EyeShine", B, V(0.11, 0.11, 0.11), CFrame.new(x + 0.06, 8.72, -1.37), Color3.new(1, 1, 1), root, Enum.Material.Neon)
+		local cheek = E("Cheek", V(0.5, 0.3, 0.1), CFrame.new(x * 1.8, 8.1, -1.08) * R(0, -x * 72, 0), rgb(255, 150, 165), root)
+		cheek.Transparency = 0.15
 	end
-	local nose = P("Nose", BL, V(0.4, 1.3, 0.4), CFrame.new(0, 7.2, -1.75) * R(-90, 0, 0), rgb(255, 128, 30))
+	local nose = P("Nose", BL, V(0.4, 1.2, 0.4), CFrame.new(0, 8.25, -1.7) * R(-82, 0, 0), rgb(255, 128, 34), root)
 	local cone = Instance.new("SpecialMesh")
-	cone.MeshType, cone.MeshId, cone.Scale = Enum.MeshType.FileMesh, "rbxassetid://1033714", V(0.28, 1.6, 0.28)
+	cone.MeshType, cone.MeshId, cone.Scale = Enum.MeshType.FileMesh, "rbxassetid://1033714", V(0.26, 1.4, 0.26)
 	cone.Parent = nose
-	for _, ang in { -40, -20, 0, 20, 40 } do
-		local r = math.rad(ang)
-		P("Smile", B, V(0.2, 0.2, 0.2), CFrame.new(math.sin(r) * 0.75, 6.88 + math.abs(math.sin(r)) * 0.25, -1.22 + math.abs(math.sin(r)) * 0.15), COAL)
+	for i = -2, 2 do
+		local x = i * 0.24
+		local y = 7.78 + (i * i) * 0.045
+		local z = -1.4 * math.sqrt(math.max(0, 1 - (x / 1.4) ^ 2 - ((y - 8.3) / 1.35) ^ 2)) + 0.02
+		P("Smile", B, V(0.17, 0.17, 0.17), CFrame.new(x, y, z), COAL, root)
 	end
-	P("Button", B, V(0.36, 0.36, 0.36), CFrame.new(0, 5.6, -1.62), COAL)
-	P("Button", B, V(0.36, 0.36, 0.36), CFrame.new(0, 4.9, -1.7), COAL)
-	P("Button", B, V(0.36, 0.36, 0.36), CFrame.new(0, 4.2, -1.62), COAL)
-	P("Button", B, V(0.4, 0.4, 0.4), CFrame.new(0, 3.0, -2.2), COAL)
-	P("Scarf", CY, V(0.6, 2.9, 2.9), CFrame.new(0, 6.35, 0) * Z90, RED, FABRIC)
-	P("ScarfStripe", CY, V(0.14, 2.95, 2.95), CFrame.new(0, 6.35, 0) * Z90, CREAM, FABRIC)
-	local tail = R(-12, 0, -8)
-	P("ScarfTail", BL, V(0.7, 1.8, 0.25), CFrame.new(1.3, 5.4, -1.4) * tail, RED, FABRIC)
-	P("ScarfTailStripe", BL, V(0.72, 0.14, 0.27), CFrame.new(1.36, 4.85, -1.28) * tail, CREAM, FABRIC)
-	P("ScarfFringe", BL, V(0.72, 0.2, 0.27), CFrame.new(1.42, 4.5, -1.21) * tail, CREAM, FABRIC)
-	P("HatBrim", CY, V(0.2, 2.9, 2.9), CFrame.new(0, 8.55, 0) * Z90, HAT)
-	P("Head", CY, V(1.7, 1.9, 1.9), CFrame.new(0, 9.5, 0) * Z90, HAT) -- hat crown: nameplate + quest marker anchor
-	P("HatBand", CY, V(0.32, 1.95, 1.95), CFrame.new(0, 8.85, 0) * Z90, rgb(70, 140, 220))
-	P("HatHolly", B, V(0.3, 0.3, 0.3), CFrame.new(0.55, 8.95, -0.75), RED)
-	P("HatLeaf", BL, V(0.45, 0.08, 0.22), CFrame.new(0.3, 8.95, -0.88) * R(0, 25, 15), rgb(40, 140, 60))
-	local STICK, WOODM = rgb(105, 70, 42), Enum.Material.Wood
-	P("ArmL", CY, V(2.6, 0.22, 0.22), CFrame.new(-2.6, 5.6, 0) * R(0, 0, -25), STICK, WOODM)
-	P("TwigL", CY, V(0.7, 0.14, 0.14), CFrame.new(-3.6, 6.25, 0) * R(0, 0, -70), STICK, WOODM)
-	P("ArmR", CY, V(2.4, 0.22, 0.22), CFrame.new(2.4, 5.3, -0.5) * R(0, 30, 15), STICK, WOODM)
-	P("TwigR", CY, V(0.6, 0.14, 0.14), CFrame.new(3.3, 5.85, -0.9) * R(0, 30, 60), STICK, WOODM)
-	local hand = CFrame.new(3.45, 5.0, -1.05)
-	P("RodGrip", CY, V(0.9, 0.3, 0.3), hand * R(0, 0, 70), rgb(60, 40, 30), FABRIC)
-	P("Rod", CY, V(5.2, 0.12, 0.12), hand * R(-35, 0, 0) * CFrame.new(0, 2.6, 0) * Z90, rgb(150, 105, 60), WOODM)
-	P("Reel", CY, V(0.2, 0.45, 0.45), hand * CFrame.new(-0.15, 0.5, 0), rgb(180, 180, 190), METAL)
-	local tip = (hand * R(-35, 0, 0) * CFrame.new(0, 5.2, 0)).Position
-	P("Line", BL, V(0.04, 3.2, 0.04), CFrame.new(tip.X, tip.Y - 1.6, tip.Z), rgb(230, 230, 230))
-	P("Bobber", B, V(0.35, 0.35, 0.35), CFrame.new(tip.X, tip.Y - 3.2, tip.Z), RED)
-	P("Fish", B, V(0.8, 0.45, 0.3), CFrame.new(tip.X, tip.Y - 3.7, tip.Z) * R(0, 0, 80), rgb(120, 180, 230))
-	P("Bucket", CY, V(1.1, 1.2, 1.2), CFrame.new(-2.6, 0.55, -1.3) * Z90, rgb(120, 130, 145), METAL)
-	P("BucketIce", CY, V(0.1, 1.05, 1.05), CFrame.new(-2.6, 1.1, -1.3) * Z90, rgb(190, 230, 255), Enum.Material.Ice)
+	for _, y in { 6.5, 5.8, 5.1 } do
+		local z = -1.8 * math.sqrt(1 - ((y - 5.75) / 1.65) ^ 2) + 0.02
+		E("Button", V(0.34, 0.34, 0.18), CFrame.new(0, y, z), COAL, root)
+	end
+
+	-- knitted scarf: ring + stripes, knot, hanging tail with fringe
+	P("Scarf", CY, V(0.62, 2.45, 2.45), CFrame.new(0, 7.22, 0) * Z90, RED, root, Enum.Material.Fabric)
+	for _, dy in { -0.16, 0.16 } do
+		P("ScarfStripe", CY, V(0.08, 2.48, 2.48), CFrame.new(0, 7.22 + dy, 0) * Z90, CREAM, root, Enum.Material.Fabric)
+	end
+	E("ScarfKnot", V(0.6, 0.55, 0.45), CFrame.new(-0.55, 7.15, -1.12), RED, root, Enum.Material.Fabric)
+	local t1a, t1b, t2b = V(-0.62, 7.0, -1.28), V(-0.7, 6.2, -1.72), V(-0.78, 5.35, -1.82)
+	local seg1 = CFrame.lookAt((t1a + t1b) / 2, t1b) * R(90, 0, 0)
+	local seg2 = CFrame.lookAt((t1b + t2b) / 2, t2b) * R(90, 0, 0)
+	P("ScarfTail", BL, V(0.58, (t1b - t1a).Magnitude + 0.1, 0.16), seg1, RED, root, Enum.Material.Fabric)
+	P("ScarfTail", BL, V(0.58, (t2b - t1b).Magnitude + 0.1, 0.16), seg2, RED, root, Enum.Material.Fabric)
+	P("ScarfTailStripe", BL, V(0.6, 0.1, 0.18), seg2 * CFrame.new(0, 0.05, 0), CREAM, root, Enum.Material.Fabric)
+	for i = -1.5, 1.5 do
+		P("ScarfFringe", BL, V(0.08, 0.32, 0.08), seg2 * CFrame.new(i * 0.15, -0.55, 0), CREAM, root, Enum.Material.Fabric)
+	end
+
+	-- top hat, slightly tilted, red band + holly
+	local hat = CFrame.new(0.1, 9.45, 0) * R(-4, 0, -7)
+	P("HatBrim", CY, V(0.16, 3.0, 3.0), hat * Z90, HAT, root)
+	P("Head", CY, V(1.75, 1.9, 1.9), hat * CFrame.new(0, 0.95, 0) * Z90, HAT, root) -- crown: nameplate + quest marker anchor
+	P("HatBand", CY, V(0.34, 1.94, 1.94), hat * CFrame.new(0, 0.3, 0) * Z90, RED, root)
+	for i, o in { V(0.5, 0.36, -0.82), V(0.68, 0.42, -0.7), V(0.58, 0.22, -0.78) } do
+		P("HollyBerry", B, V(0.17, 0.17, 0.17), hat * CFrame.new(o + V(0, 0, -0.05)), rgb(230, 30, 40), root)
+	end
+	P("HollyLeaf", BL, V(0.42, 0.06, 0.2), hat * CFrame.new(0.28, 0.32, -0.88) * R(10, 30, 20), rgb(40, 140, 64), root)
+	P("HollyLeaf", BL, V(0.42, 0.06, 0.2), hat * CFrame.new(0.88, 0.38, -0.5) * R(-10, 60, -20), rgb(40, 140, 64), root)
+
+	-- stick arms: left waving, right holding the rod
+	local lsh, lend = V(-1.5, 6.3, -0.1), V(-3.25, 7.55, -0.35)
+	S("ArmL", lsh, lend, 0.2, STICK, root)
+	S("TwigL", lend, lend + V(-0.35, 0.55, 0), 0.12, STICK, root)
+	S("TwigL", lend, lend + V(-0.62, 0.05, -0.05), 0.12, STICK, root)
+	local lmid = lsh:Lerp(lend, 0.62)
+	S("TwigL", lmid, lmid + V(0.05, 0.55, -0.05), 0.11, STICK, root)
+	local hand = V(3.0, 5.55, -1.35)
+	S("ArmR", V(1.5, 6.2, -0.25), hand, 0.2, STICK, root)
+
+	local rodRoot = anchor("RodRoot", CFrame.new(hand))
+	local tip = V(4.55, 8.3, -2.75)
+	local dir = (tip - hand).Unit
+	local butt = hand - dir * 0.75
+	S("Rod", butt, tip, 0.11, rgb(92, 60, 36), rodRoot)
+	S("RodTip", tip - dir * 1.2, tip, 0.07, rgb(230, 70, 60), rodRoot)
+	S("RodGrip", butt, hand + dir * 0.45, 0.24, rgb(214, 170, 116), rodRoot)
+	local reelC = hand + dir * 0.75 + V(0, 0, 0.18)
+	P("Reel", CY, V(0.16, 0.42, 0.42), CFrame.lookAt(reelC, reelC + V(1, 0, 0)) * R(0, 90, 0), rgb(190, 196, 206), rodRoot, Enum.Material.Metal)
+	-- twig fingers wrapped around the grip (welded to the rod so they bob with it)
+	S("TwigR", hand, hand + V(0.05, -0.32, -0.28), 0.12, STICK, rodRoot)
+	S("TwigR", hand, hand + V(0.32, 0.05, -0.28), 0.12, STICK, rodRoot)
+	local tipAtt = Instance.new("Attachment")
+	tipAtt.Name, tipAtt.Parent = "LineStart", rodRoot
+	tipAtt.WorldPosition = (base * CFrame.new(tip)).Position
+	local beam = Instance.new("Beam")
+	beam.Name, beam.Attachment0, beam.Attachment1 = "Line", tipAtt, bobAtt
+	beam.Width0, beam.Width1, beam.FaceCamera, beam.Segments = 0.045, 0.045, true, 1
+	beam.Color, beam.LightInfluence, beam.Transparency = ColorSequence.new(Color3.fromRGB(245, 245, 245)), 0, NumberSequence.new(0.1)
+	beam.Parent = rodRoot
+
 	m.Head.CanQuery = true
 	nameplate(m, "Mr. Frost", "Snowman Fisher", rgb(127, 208, 255))
-	m.Head.Nameplate.StudsOffsetWorldSpace = V(0, 2.1, 0)
+	m.Head.Nameplate.StudsOffsetWorldSpace = V(0, 2.6, 0)
+	m.Head.Nameplate.AlwaysOnTop = true -- the hat crown would otherwise clip the text
 	m.Parent = room
 end
 
