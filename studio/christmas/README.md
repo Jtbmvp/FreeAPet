@@ -1,7 +1,7 @@
-# Lobby Christmas Update (2026-12-05)
+# Lobby Christmas Update (2026-12-05 · polished 2026-12-07)
 Run in Studio Edit, in order, after the backup (ServerStorage.ChristmasBackup_20261205):
-1. `01_snow_ground_caps.luau` – green ground/grass/bushes/mountain tops in the lobby ring → snow (two-tone stud checker on base floors), lobby trees → frosted spruce / frosted sakura, snow caps on foliage, shop roofs, portal, lamps, benches, crates and base fence rails. Original colours kept in attribute `XmasOrigColor`.
-2. `02_festive_props.luau` – giant Christmas tree (NE lawn, 722,3521), presents, 3 snowmen, candy canes along entrance + east paths, wreaths, string lights, Santa hat + scarf Accessories on the 2 shop NPCs.
-3. `03_wires_canes.luau` – RopeConstraint wires for the light strands, candy cane hooks.
+1. `01_snow_ground_caps.luau` – green ground/grass/bushes/mountain tops in the lobby ring → snow (two-tone stud checker on base floors), lobby trees → frosted spruce / frosted sakura, `Studs` snow caps on foliage, shop roofs, portal, lamps, benches, crates and base fence rails. Original colours kept in attribute `XmasOrigColor`.
+2. `02_festive_props.luau` – `Studs`/`Universal`/`Weld` styled giant Christmas tree (NE lawn, 722,3521) with scalloped snow patches, gold bead garlands, capped baubles & 3D star; lidded `Studs` presents with `Universal` 3D bows & stacked pairs; 3 distinct expressive snowmen (Classic top hat, Cozy blue beanie + cane, Caroler tilted hat + mini snow-buddy) on `Studs` snow mounds; `Studs` candy canes with snow collars along entrance + east paths; 10 lush 12-bough `Studs` wreaths (shops, entrance lamps, SpawnPortal pillars); string lights with `Weld` bulb sockets + plaza lamp pine/bow collars; snowy `LanternCrate` & `SnowDrift` winter props; `Studs` Santa hat + scarf Accessories on the 2 shop NPCs.
+3. `03_wires_canes.luau` – `RopeConstraint` wires for the light strands (and legacy hook fallback if needed).
 Lighting: lobby profile in `StarterPlayerScripts.Client.MapV6Mood` (values in 03 header). Other biomes untouched.
-Restore: `restore.luau`. New parts: ~1058 (all anchored, no touch/query; collision only on tree trunk/lower tier and snowman bases), 3 PointLights.
+Restore: `restore.luau`. New parts: ~2,267 (`SnowCaps` ~196 + `02` ~2,071; all anchored, no touch/query; collision only on tree trunk/lower tier and snowman bases/mounds), 3 PointLights.

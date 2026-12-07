@@ -8,7 +8,9 @@ local Mountains = V6.Mountains
 local decor = workspace.Map:FindFirstChild("ChristmasDecor") or Instance.new("Folder")
 decor.Name = "ChristmasDecor"
 decor.Parent = workspace.Map
-local capsModel = decor:FindFirstChild("SnowCaps") or Instance.new("Model")
+local oldCaps = decor:FindFirstChild("SnowCaps")
+if oldCaps then oldCaps:Destroy() end
+local capsModel = Instance.new("Model")
 capsModel.Name = "SnowCaps"
 capsModel.Parent = decor
 
@@ -99,6 +101,7 @@ local function mk(size, cf, color, parent, shadow)
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
 	p.CastShadow = shadow or false
 	p.Material = Enum.Material.Plastic
+	p.MaterialVariant = "Studs"
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	p.Color = color or SNOW
 	p.Size, p.CFrame = size, cf

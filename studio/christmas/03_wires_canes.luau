@@ -1,5 +1,6 @@
 -- Christmas Update 2026 · step 3: visible wires for the string lights (RopeConstraints on 1 invisible anchor, 0 extra
--- geometry) + candy cane hook refinement. Lobby lighting lives in StarterPlayerScripts.Client.MapV6Mood (lobby profile):
+-- geometry). Candy cane hooks are built cleanly in step 2; legacy 8-part canes are also upgraded if found.
+-- Lobby lighting lives in StarterPlayerScripts.Client.MapV6Mood (lobby profile):
 --   Lighting  ClockTime 14, Brightness 2.1, OutdoorAmbient #AEBEDC, Ambient #7A88A8, Exposure -0.1
 --   Atmosphere Density 0.3, Haze 1.4, Glare 0.1, Color #DCEBFF, Decay #A7C3E6, Offset 0.15
 --   Color TintColor #F1F6FF, Saturation 0.12, Contrast 0.08, Brightness 0 | Bloom 0.6 / 26 / 1.35
@@ -57,24 +58,27 @@ do -- same pairs as step 2
 	end
 end
 
--- candy canes: replace the 3-part hook with a cleaner 4-part arc
-local RED, WHITE = Color3.fromRGB(214, 40, 48), Color3.fromRGB(250, 250, 250)
+-- candy canes: only refine legacy 8-part canes (step 2 already creates 12-part Studs canes with snow collars)
 local fixed = 0
 for _, m in ipairs(workspace.Map.ChristmasDecor.CandyCanes:GetChildren()) do
 	local parts = m:GetChildren()
-	table.sort(parts, function(a, b) return a.Position.Y < b.Position.Y end)
-	local stem = parts[1]
-	local base = stem.CFrame * CFrame.new(0, -0.5, 0)
-	for i = 6, #parts do parts[i]:Destroy() end
-	local function seg(size, cf, col)
-		local p = stem:Clone()
-		p.Size, p.CFrame, p.Color = size, cf, col
-		p.Parent = m
+	if #parts <= 9 then
+		local RED, WHITE = Color3.fromRGB(214, 40, 48), Color3.fromRGB(250, 250, 250)
+		table.sort(parts, function(a, b) return a.Position.Y < b.Position.Y end)
+		local stem = parts[1]
+		local base = stem.CFrame * CFrame.new(0, -0.5, 0)
+		for i = 6, #parts do parts[i]:Destroy() end
+		local function seg(size, cf, col)
+			local p = stem:Clone()
+			p.Size, p.CFrame, p.Color = size, cf, col
+			p.MaterialVariant = "Studs"
+			p.Parent = m
+		end
+		seg(Vector3.new(0.7, 0.8, 0.7), base * CFrame.new(0.12, 5.3, 0) * CFrame.Angles(0, 0, math.rad(-30)), WHITE)
+		seg(Vector3.new(1.0, 0.7, 0.7), base * CFrame.new(0.75, 5.72, 0), RED)
+		seg(Vector3.new(0.7, 0.8, 0.7), base * CFrame.new(1.38, 5.3, 0) * CFrame.Angles(0, 0, math.rad(30)), WHITE)
+		seg(Vector3.new(0.7, 0.6, 0.7), base * CFrame.new(1.55, 4.75, 0), RED)
+		fixed += 1
 	end
-	seg(Vector3.new(0.7, 0.8, 0.7), base * CFrame.new(0.12, 5.3, 0) * CFrame.Angles(0, 0, math.rad(-30)), WHITE)
-	seg(Vector3.new(1.0, 0.7, 0.7), base * CFrame.new(0.75, 5.72, 0), RED)
-	seg(Vector3.new(0.7, 0.8, 0.7), base * CFrame.new(1.38, 5.3, 0) * CFrame.Angles(0, 0, math.rad(30)), WHITE)
-	seg(Vector3.new(0.7, 0.6, 0.7), base * CFrame.new(1.55, 4.75, 0), RED)
-	fixed += 1
 end
 return ("wires=%d canes=%d"):format(wires, fixed)
