@@ -58,44 +58,24 @@ local function flat(v: Vector3): Vector3
 	return if f.Magnitude > 1e-3 then f.Unit else Vector3.zAxis
 end
 
--- Camera in front of the NPC, turned toward the player's side (max 60 degrees off his facing),
--- a little above eye level; the look point sits to the camera's right so he stands left of centre.
--- Base angle of the shot around his facing (radians, + = his right side).
-local function baseAngle(opts: Options): number
+-- Orbit shot around his head, starting from the player's own camera direction (baseDir = head -> camera):
+-- yaw/pitch offsets and a distance; pulled in if a wall is behind. He stays centred.
+local function shot(opts: Options, baseDir: Vector3, yaw: number, pitch: number, distance: number): (CFrame, number)
 	local head = opts.focus.Position
-	local facing = flat(opts.subject:GetPivot().LookVector)
-	local character = player.Character
-	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local toViewer = if hrp then flat(hrp.Position - head) else facing
-	local angle = math.atan2(facing:Cross(toViewer).Y, facing:Dot(toViewer))
-	angle = math.clamp(angle, -math.rad(60), math.rad(60))
-	if opts.side then -- keep the shot on one side (e.g. away from a held fishing rod); - = NPC's left
-		local sign = if opts.side == "left" then -1 else 1
-		angle = sign * math.clamp(math.abs(angle), math.rad(35), math.rad(60))
+	local dir = CFrame.fromAxisAngle(Vector3.yAxis, yaw):VectorToWorldSpace(baseDir)
+	local axis = dir:Cross(Vector3.yAxis)
+	if axis.Magnitude > 1e-3 then
+		dir = CFrame.fromAxisAngle(axis.Unit, pitch):VectorToWorldSpace(dir)
 	end
-	return angle
-end
-
--- Orbit shot around his head: angle (yaw around his facing), pitch, distance; pulled in if a wall is behind.
-local function shot(opts: Options, angle: number, pitch: number, distance: number): (CFrame, number)
-	local head = opts.focus.Position
-	local facing = flat(opts.subject:GetPivot().LookVector)
-	local dir = CFrame.fromAxisAngle(Vector3.yAxis, angle):VectorToWorldSpace(facing)
-	local axis = dir:Cross(Vector3.yAxis).Unit
-	dir = CFrame.fromAxisAngle(axis, pitch):VectorToWorldSpace(dir)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { opts.subject, player.Character :: Instance }
-	local lift = Vector3.new(0, 0.45, 0)
-	local hit = workspace:Raycast(head, dir * distance + lift, params)
+	local hit = workspace:Raycast(head, dir * distance, params)
 	if hit then
 		distance = math.max(2.5, (hit.Position - head).Magnitude - 0.6)
 	end
-	local camPos = head + dir * distance + lift
-	local forward = (head - camPos).Unit
-	local right = forward:Cross(Vector3.yAxis).Unit
-	local lookAt = head - Vector3.new(0, 0.55, 0) + right * (distance * 0.16)
-	return CFrame.lookAt(camPos, lookAt), (head - camPos).Magnitude
+	local camPos = head + dir * distance
+	return CFrame.lookAt(camPos, head - Vector3.new(0, 0.3, 0)), distance
 end
 
 function CinematicDialogue.open(opts: Options)
@@ -140,22 +120,27 @@ function CinematicDialogue.open(opts: Options)
 	ProximityPromptService.MaxPromptsVisible = 0
 
 	-- Camera, depth of field, warm grade.
-	local startAngle = baseAngle(opts)
-	local target, focusDistance = shot(opts, startAngle, 0, opts.distance or 6.5)
+	-- Subtle zoom from the player's current view: same side/angle, a little closer (<= 15%, max 3 studs),
+	-- FOV -20%, easing the aim onto his head so he ends up centred.
+	local toCam = camera.CFrame.Position - opts.focus.Position
+	local baseDir = if toCam.Magnitude > 0.5 then toCam.Unit else -camera.CFrame.LookVector
+	local startDist = math.max(3, toCam.Magnitude - math.min(toCam.Magnitude * 0.15, 3))
+	local zoomFov = self.saved.fov * 0.8
+	local target, focusDistance = shot(opts, baseDir, 0, 0, startDist)
 	camera.CameraType = Enum.CameraType.Scriptable
-	tween(camera, 0.9, { CFrame = target, FieldOfView = opts.fov or 46 })
+	tween(camera, 0.8, { CFrame = target, FieldOfView = zoomFov }, Enum.EasingStyle.Sine)
 	-- The player's own character hides only if it stands in the shot (between camera and NPC).
 	self.ghosted = {}
 	local character = player.Character
-	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if hrp then
+	local myHead = character and character:FindFirstChild("Head") :: BasePart?
+	if myHead then
 		local a, b = target.Position, opts.focus.Position
 		local ab = b - a
-		local t = math.clamp((hrp.Position - a):Dot(ab) / ab:Dot(ab), 0, 1)
-		if (a + ab * t - hrp.Position).Magnitude < 3.2 then
+		local t = math.clamp((myHead.Position - a):Dot(ab) / ab:Dot(ab), 0, 1)
+		if t < 0.95 and (a + ab * t - myHead.Position).Magnitude < 2.6 then -- blocking his face: fade, don't vanish
 			for _, d in (character :: Model):GetDescendants() do
 				if d:IsA("BasePart") or d:IsA("Decal") then
-					d.LocalTransparencyModifier = 1
+					d.LocalTransparencyModifier = 0.75
 					table.insert(self.ghosted, d)
 				end
 			end
@@ -280,16 +265,16 @@ function CinematicDialogue.open(opts: Options)
 		return Enum.ContextActionResult.Sink
 	end, false, 3200, Enum.KeyCode.Escape, Enum.KeyCode.ButtonB)
 
-	-- Free camera around the framed shot (not fixed): right-drag / one-finger drag / right stick orbit,
-	-- wheel / pinch zooms, the cursor adds a gentle look-around. Clamped so his face stays in view.
-	local MAX_TURN = math.rad(80) -- from his facing
-	local yaw, pitch, dist = 0, 0, opts.distance or 6.5
+	-- Free camera around him (not fixed): right-drag / one-finger drag / right stick orbit, wheel / pinch
+	-- zooms. Starts exactly where the zoom-in ended (yaw/pitch 0 = the player's own view direction).
+	local elevation = math.asin(math.clamp(baseDir.Y, -1, 1))
+	local yaw, pitch, dist = 0, 0, startDist
 	local goalYaw, goalPitch, goalDist = 0, 0, dist
 	local stick = Vector2.zero
 	local function clampGoals()
-		goalYaw = math.clamp(goalYaw, -MAX_TURN - startAngle, MAX_TURN - startAngle)
-		goalPitch = math.clamp(goalPitch, -math.rad(14), math.rad(40))
-		goalDist = math.clamp(goalDist, 3.5, 13)
+		goalYaw = math.clamp(goalYaw, -math.rad(70), math.rad(70))
+		goalPitch = math.clamp(goalPitch, -math.rad(10) - elevation, math.rad(65) - elevation)
+		goalDist = math.clamp(goalDist, 3, math.max(startDist + 6, 8))
 	end
 	local function orbit(delta: Vector2)
 		goalYaw -= delta.X * 0.006
@@ -315,8 +300,8 @@ function CinematicDialogue.open(opts: Options)
 			clampGoals()
 		end
 	end))
-	local t0 = os.clock()
-	task.delay(0.95, function()
+	local t0 = os.clock() + 0.85
+	task.delay(0.85, function()
 		if self.closed then
 			return
 		end
@@ -328,13 +313,10 @@ function CinematicDialogue.open(opts: Options)
 			yaw += (goalYaw - yaw) * a
 			pitch += (goalPitch - pitch) * a
 			dist += (goalDist - dist) * a
-			local view = camera.ViewportSize
-			local mouse = UserInputService:GetMouseLocation()
-			local lookX = if view.X > 0 then math.clamp(mouse.X / view.X - 0.5, -0.5, 0.5) else 0
-			local lookY = if view.Y > 0 then math.clamp(mouse.Y / view.Y - 0.5, -0.5, 0.5) else 0
 			local t = os.clock() - t0
-			local cf, d = shot(opts, startAngle + yaw - lookX * math.rad(8), pitch + lookY * math.rad(5), dist)
-			camera.CFrame = cf * CFrame.new(math.sin(t * 0.35) * 0.05, math.sin(t * 0.5) * 0.03, 0)
+			local sway = math.min(t / 2, 1) -- breathing fades in, no jump after the zoom
+			local cf, d = shot(opts, baseDir, yaw, pitch, dist)
+			camera.CFrame = cf * CFrame.new(math.sin(t * 0.35) * 0.04 * sway, math.sin(t * 0.5) * 0.025 * sway, 0)
 			dof.FocusDistance = d
 		end))
 	end)
