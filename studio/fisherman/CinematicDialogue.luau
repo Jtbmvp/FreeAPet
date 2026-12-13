@@ -3,7 +3,8 @@
 -- Camera tweens to a shallow close framing of the NPC's face, subtle depth of field and a warm
 -- grade; the NPC's line is large white serif text at the top (typewriter), the answers are a
 -- numbered list on the right: gold number + cream text with a soft shadow, no boxes.
--- Pick with a click or the 1-4 keys; Esc / B leaves. Controls and HUD are off while it's open.
+-- Pick with a click or the 1-4 keys; Esc / B leaves. Movement and HUD are off while it's open, but the
+-- camera is not fixed: it orbits/zooms around the framed shot (right-drag, touch drag, wheel, pinch, stick).
 --   local d = CinematicDialogue.open({ subject = model, focus = model.Head })
 --   local i = d:ask("Hello there!", { "Hi.", "Bye." }) -- yields; index, or nil when closed
 --   d:close()
@@ -42,6 +43,7 @@ local CORE_TYPES = { Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.Backpack, Enu
 
 local CinematicDialogue = {}
 CinematicDialogue.__index = CinematicDialogue
+local closing: any = nil -- instance whose close tween is still running
 
 export type Options = { subject: Model, focus: BasePart, distance: number?, fov: number?, side: ("left" | "right")? }
 
@@ -58,7 +60,8 @@ end
 
 -- Camera in front of the NPC, turned toward the player's side (max 60 degrees off his facing),
 -- a little above eye level; the look point sits to the camera's right so he stands left of centre.
-local function framing(opts: Options): (CFrame, number)
+-- Base angle of the shot around his facing (radians, + = his right side).
+local function baseAngle(opts: Options): number
 	local head = opts.focus.Position
 	local facing = flat(opts.subject:GetPivot().LookVector)
 	local character = player.Character
@@ -70,18 +73,25 @@ local function framing(opts: Options): (CFrame, number)
 		local sign = if opts.side == "left" then -1 else 1
 		angle = sign * math.clamp(math.abs(angle), math.rad(35), math.rad(60))
 	end
+	return angle
+end
+
+-- Orbit shot around his head: angle (yaw around his facing), pitch, distance; pulled in if a wall is behind.
+local function shot(opts: Options, angle: number, pitch: number, distance: number): (CFrame, number)
+	local head = opts.focus.Position
+	local facing = flat(opts.subject:GetPivot().LookVector)
 	local dir = CFrame.fromAxisAngle(Vector3.yAxis, angle):VectorToWorldSpace(facing)
-	local distance = opts.distance or 6.5
+	local axis = dir:Cross(Vector3.yAxis).Unit
+	dir = CFrame.fromAxisAngle(axis, pitch):VectorToWorldSpace(dir)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { opts.subject, character :: Instance }
-	local offset = dir * distance + Vector3.new(0, 0.45, 0)
-	local hit = workspace:Raycast(head, offset, params)
+	params.FilterDescendantsInstances = { opts.subject, player.Character :: Instance }
+	local lift = Vector3.new(0, 0.45, 0)
+	local hit = workspace:Raycast(head, dir * distance + lift, params)
 	if hit then
-		distance = math.max(3, (hit.Position - head).Magnitude - 0.6)
-		offset = dir * distance + Vector3.new(0, 0.45, 0)
+		distance = math.max(2.5, (hit.Position - head).Magnitude - 0.6)
 	end
-	local camPos = head + offset
+	local camPos = head + dir * distance + lift
 	local forward = (head - camPos).Unit
 	local right = forward:Cross(Vector3.yAxis).Unit
 	local lookAt = head - Vector3.new(0, 0.55, 0) + right * (distance * 0.16)
@@ -89,6 +99,9 @@ local function framing(opts: Options): (CFrame, number)
 end
 
 function CinematicDialogue.open(opts: Options)
+	if closing then
+		closing.finish() -- a previous dialogue is still tweening out: restore it first, then save state
+	end
 	local self = setmetatable({}, CinematicDialogue) :: any
 	local camera = workspace.CurrentCamera
 	self.opts = opts
@@ -127,7 +140,8 @@ function CinematicDialogue.open(opts: Options)
 	ProximityPromptService.MaxPromptsVisible = 0
 
 	-- Camera, depth of field, warm grade.
-	local target, focusDistance = framing(opts)
+	local startAngle = baseAngle(opts)
+	local target, focusDistance = shot(opts, startAngle, 0, opts.distance or 6.5)
 	camera.CameraType = Enum.CameraType.Scriptable
 	tween(camera, 0.9, { CFrame = target, FieldOfView = opts.fov or 46 })
 	-- The player's own character hides only if it stands in the shot (between camera and NPC).
@@ -185,15 +199,6 @@ function CinematicDialogue.open(opts: Options)
 		tween(f, 0.6, { BackgroundTransparency = 0 })
 	end
 	shade("TopShade", UDim2.new(), UDim2.fromScale(1, 0.34), 90, 0.5) -- readability, not a box
-	local catcher = Instance.new("TextButton") -- click anywhere skips the typewriter
-	catcher.Name = "Skip"
-	catcher.Text = ""
-	catcher.BackgroundTransparency = 1
-	catcher.Size = UDim2.fromScale(1, 1)
-	catcher.Parent = gui
-	table.insert(self.connections, catcher.Activated:Connect(function()
-		self.skip = true
-	end))
 
 	local function textLabel(name: string, color: Color3, transparency: number): TextLabel
 		local t = Instance.new("TextLabel")
@@ -260,7 +265,8 @@ function CinematicDialogue.open(opts: Options)
 		end
 		local n = KEYS[input.KeyCode]
 		if self.typing then
-			if n or input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.ButtonA then
+			local tap = input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+			if tap or n or input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.ButtonA then
 				self.skip = true
 			end
 		elseif n and self.count and n <= self.count then
@@ -274,15 +280,62 @@ function CinematicDialogue.open(opts: Options)
 		return Enum.ContextActionResult.Sink
 	end, false, 3200, Enum.KeyCode.Escape, Enum.KeyCode.ButtonB)
 
-	-- Gentle breathing drift so the shot doesn't feel frozen.
+	-- Free camera around the framed shot (not fixed): right-drag / one-finger drag / right stick orbit,
+	-- wheel / pinch zooms, the cursor adds a gentle look-around. Clamped so his face stays in view.
+	local MAX_TURN = math.rad(80) -- from his facing
+	local yaw, pitch, dist = 0, 0, opts.distance or 6.5
+	local goalYaw, goalPitch, goalDist = 0, 0, dist
+	local stick = Vector2.zero
+	local function clampGoals()
+		goalYaw = math.clamp(goalYaw, -MAX_TURN - startAngle, MAX_TURN - startAngle)
+		goalPitch = math.clamp(goalPitch, -math.rad(14), math.rad(40))
+		goalDist = math.clamp(goalDist, 3.5, 13)
+	end
+	local function orbit(delta: Vector2)
+		goalYaw -= delta.X * 0.006
+		goalPitch += delta.Y * 0.005
+		clampGoals()
+	end
+	table.insert(self.connections, UserInputService.InputChanged:Connect(function(input, processed)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.MouseMovement and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+			orbit(Vector2.new(input.Delta.X, input.Delta.Y))
+		elseif kind == Enum.UserInputType.MouseWheel then
+			goalDist -= input.Position.Z * 0.9
+			clampGoals()
+		elseif kind == Enum.UserInputType.Touch and not processed then
+			orbit(Vector2.new(input.Delta.X, input.Delta.Y))
+		elseif input.KeyCode == Enum.KeyCode.Thumbstick2 then
+			stick = Vector2.new(input.Position.X, input.Position.Y)
+		end
+	end))
+	table.insert(self.connections, UserInputService.TouchPinch:Connect(function(_, scale, _, state, processed)
+		if not processed and state == Enum.UserInputState.Change then
+			goalDist /= math.clamp(scale, 0.9, 1.1)
+			clampGoals()
+		end
+	end))
 	local t0 = os.clock()
 	task.delay(0.95, function()
 		if self.closed then
 			return
 		end
-		table.insert(self.connections, RunService.RenderStepped:Connect(function()
+		table.insert(self.connections, RunService.RenderStepped:Connect(function(dt)
+			if stick.Magnitude > 0.15 then
+				orbit(Vector2.new(stick.X, -stick.Y) * dt * 380)
+			end
+			local a = 1 - math.exp(-dt * 8)
+			yaw += (goalYaw - yaw) * a
+			pitch += (goalPitch - pitch) * a
+			dist += (goalDist - dist) * a
+			local view = camera.ViewportSize
+			local mouse = UserInputService:GetMouseLocation()
+			local lookX = if view.X > 0 then math.clamp(mouse.X / view.X - 0.5, -0.5, 0.5) else 0
+			local lookY = if view.Y > 0 then math.clamp(mouse.Y / view.Y - 0.5, -0.5, 0.5) else 0
 			local t = os.clock() - t0
-			camera.CFrame = target * CFrame.new(math.sin(t * 0.35) * 0.06, math.sin(t * 0.5) * 0.04, 0)
+			local cf, d = shot(opts, startAngle + yaw - lookX * math.rad(8), pitch + lookY * math.rad(5), dist)
+			camera.CFrame = cf * CFrame.new(math.sin(t * 0.35) * 0.05, math.sin(t * 0.5) * 0.03, 0)
+			dof.FocusDistance = d
 		end))
 	end)
 	return self
@@ -414,6 +467,13 @@ function CinematicDialogue:close()
 		end
 	end
 	local function restore()
+		if self.restored then
+			return
+		end
+		self.restored = true
+		if closing == self then
+			closing = nil
+		end
 		if camera.CameraType == Enum.CameraType.Scriptable then
 			camera.CameraType = saved.type
 		end
@@ -437,6 +497,8 @@ function CinematicDialogue:close()
 		end
 		ProximityPromptService.MaxPromptsVisible = saved.prompts
 	end
+	self.finish = restore
+	closing = self
 	back.Completed:Once(restore)
 end
 

@@ -8,7 +8,7 @@ Flow (server-authoritative, saved in the profile):
 2. NpcQuestServer's capture hook counts only the `SpiritWolf` species (`quest.species`). It is a natural Forest
    spawn: Legendary, spawnWeight 1 (about 1%).
 3. Return: he thanks the player and opens the menu: shop / Nature Capsule (later the Lumberjack) story / goodbye.
-4. Story (3 pages + an ending): the first time only, he gives 1 free `LeafCapsule` (Nature Capsule) and sets
+4. Story of Grimsaw, the villain lumberjack (not Bram; 8 pages + an ending): the first time only, he gives 1 free `LeafCapsule` (Nature Capsule) and sets
    `data.fisherman.natureTold = true`, which unlocks it in the shop.
 5. Shop: QuickCapsule $150 and LeafCapsule $400 (locked until the story). Counts go to
    `data.capsuleStock[id]`; Basic Pet Capsules stay in `data.capsules`. These capsules have no capture

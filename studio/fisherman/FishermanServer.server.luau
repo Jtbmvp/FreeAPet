@@ -34,13 +34,19 @@ local LINES = {
 	ready = "You caught the Spirit Wolf?! My fish are safe at last! Thank you, friend.",
 	thanks = "As thanks, my shop is open to you. Come by whenever you like!",
 	menu = "Back again, friend? What can I do for you?",
+	-- The villain is Grimsaw, NOT Bram (Bram is the friendly lumberjack in the cabin).
 	story = {
-		"Ah, the Nature Capsule... that's a story. Deep in these woods there's a Lumberjack who is destroying nature.",
-		"He cuts down every tree he finds, and his pet guards the paths that lead to the rest of the world.",
-		"Defeat him, and the forest will let you through. You'll be able to explore so much more of the world!",
+		"Ah... then you need to hear about Grimsaw. Not Bram from the cabin, mind you. Bram looks after these woods.",
+		"Grimsaw is a lumberjack who came from beyond the hills, with an iron saw and a heart as cold as it.",
+		"He's cutting down the whole forest, tree after tree. Where he passes, nothing grows back.",
+		"The streams run dry, the critters flee their homes... even my fish are too scared to bite!",
+		"And he never works alone. His pet follows him everywhere and guards the great log walls he builds.",
+		"Those walls block the old paths out of the Forest. That's why nobody can reach the rest of the world anymore.",
+		"Defeat Grimsaw, and the paths will open again. You'll be able to explore so much more of the world!",
+		"But his pet can't be caught with any ordinary capsule. Only a Nature Capsule, made from the heart of the forest, can capture it.",
 	},
-	gift = "But his pet can only be caught with a Nature Capsule. Here, take this one... on the house!",
-	again = "And remember: his pet can only be caught with a Nature Capsule. You'll find them in my shop.",
+	gift = "So here, take this Nature Capsule. It's on the house! When you need more, you'll find them in my shop.",
+	again = "You already have my gift. If you need more Nature Capsules, you'll find them in my shop. Come back anytime!",
 	busy = "One moment... (your save is busy, try again in a second)",
 }
 
@@ -124,7 +130,7 @@ local function sendMenu(player: Player, data: any, text: string)
 	local told = data[D.STATE_KEY].natureTold == true
 	send(player, "menu", text, {
 		{ "shop", "Show me your shop." },
-		{ "story", if told then "Tell me about the Lumberjack." else "Tell me about the Nature Capsule." },
+		{ "story", if told then "Tell me about Grimsaw again." else "Tell me about the Nature Capsule." },
 		{ "bye", "Goodbye." },
 	})
 end
@@ -219,7 +225,7 @@ local function onAction(player: Player, id: unknown)
 	elseif id == "story" or id == "next" then
 		local step = if id == "story" then 1 else session.step + 1
 		if step <= #LINES.story then
-			send(player, "story", LINES.story[step], { { "next", "Go on." } }, step)
+			send(player, "story", LINES.story[step], { { "next", "Continue." } }, step)
 		else
 			storyEnd(player, data)
 		end

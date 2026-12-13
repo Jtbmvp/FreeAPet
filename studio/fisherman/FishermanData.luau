@@ -22,7 +22,7 @@ export type Item = { id: string, name: string, price: number, blurb: string, nee
 -- and look; the Nature Capsule is the only one that can capture the Lumberjack's pet (boss, later).
 D.Shop = {
 	{ id = "QuickCapsule", name = "Quick Capsule", price = 150, blurb = "Red and white, built for speed.", needsStory = false },
-	{ id = "LeafCapsule", name = "Nature Capsule", price = 400, blurb = "The only capsule that can catch the Lumberjack's pet.", needsStory = true },
+	{ id = "LeafCapsule", name = "Nature Capsule", price = 400, blurb = "The only capsule that can catch Grimsaw's pet.", needsStory = true },
 } :: { Item }
 
 D.ShopById = {} :: { [string]: Item }
