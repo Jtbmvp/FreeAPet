@@ -90,19 +90,21 @@ local THEMES = {
 			{ "Leaf_VineLeaves", Vector3.new(0, 0.62, 0), 1, rgb(96, 182, 66), "SmoothPlastic", "jnt_root" },
 		} },
 	{ name = "RoyalCapsule", type = "Royal", biome = "Forgotten Kingdom",
-		shell = rgb(118, 58, 172), dark = rgb(56, 28, 88), accent = rgb(255, 208, 90), glass = rgb(195, 150, 255),
-		handle = rgb(245, 190, 60), badge = rgb(56, 28, 88),
+		-- dark, aged look for the foggy abandoned kingdom (user feedback 2026-12-13)
+		shell = rgb(52, 26, 74), dark = rgb(22, 16, 28), accent = rgb(150, 105, 45), glass = rgb(110, 90, 140),
+		handle = rgb(140, 100, 50), badge = rgb(22, 16, 28),
 		parts = {
-			{ "Royal_Emblem", EMBLEM - Vector3.new(0, 0.02, 0), 0.78, rgb(255, 198, 58), "SmoothPlastic", "jnt_lid" },
-			{ "Royal_EmblemGem", Vector3.new(0, 1.444, 0.89), 1, rgb(235, 40, 90), "Neon", "jnt_lid" },
-			{ "Royal_Coronet", Vector3.new(0, 1.8, 0), 1, rgb(255, 198, 58), "SmoothPlastic", "jnt_dial" },
-			{ "Royal_Gem", Vector3.new(0, 2.02, 0), 1, rgb(185, 70, 255), "Glass", "jnt_dial", 0.1 },
+			{ "Royal_Emblem", EMBLEM - Vector3.new(0, 0.02, 0), 0.78, rgb(166, 124, 58), "SmoothPlastic", "jnt_lid" },
+			{ "Royal_EmblemGem", Vector3.new(0, 1.444, 0.89), 1, rgb(120, 30, 50), "SmoothPlastic", "jnt_lid" },
+			{ "Royal_Coronet", Vector3.new(0, 1.8, 0), 1, rgb(150, 110, 52), "SmoothPlastic", "jnt_dial" },
+			{ "Royal_Gem", Vector3.new(0, 2.02, 0), 1, rgb(95, 60, 120), "Glass", "jnt_dial", 0.1 },
 		} },
+	-- red lid / white body (user feedback 2026-12-13)
 	{ name = "QuickCapsule", type = "Quick", biome = nil,
-		shell = rgb(255, 206, 40), dark = rgb(40, 40, 52), accent = rgb(255, 138, 20), glass = rgb(255, 205, 125),
-		badge = rgb(40, 40, 52),
+		shell = rgb(220, 30, 36), dark = rgb(36, 36, 44), accent = rgb(255, 90, 70), glass = rgb(255, 215, 210),
+		body = rgb(248, 248, 248), handle = rgb(248, 248, 248), badge = rgb(248, 248, 248),
 		parts = {
-			{ "Quick_Emblem", EMBLEM, 0.85, rgb(255, 196, 24), "SmoothPlastic", "jnt_lid" },
+			{ "Quick_Emblem", EMBLEM, 0.85, rgb(220, 30, 36), "SmoothPlastic", "jnt_lid" },
 			{ "Quick_Wings", Vector3.new(0, 1.42, 0.05), 1, rgb(250, 250, 250), "SmoothPlastic", "jnt_lid" },
 			-- Quick_Stripes (mesh kept in the FBX) clipped into the base bulge; left out on purpose
 		} },
