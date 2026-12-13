@@ -31,24 +31,6 @@ end
 
 -------------------------------------------------------------------- NPCs
 local I = workspace.Map.Interiors
-local function nameplate(m, name, title, accent)
-	local b = Instance.new("BillboardGui")
-	b.Name, b.Adornee, b.Size = "Nameplate", m.Head, UDim2.fromOffset(240, 50)
-	b.StudsOffsetWorldSpace, b.MaxDistance, b.LightInfluence = V(0, 2.6, 0), 60, 0
-	b.Parent = m.Head
-	local function line(text, y, h, color, thick)
-		local t = Instance.new("TextLabel")
-		t.BackgroundTransparency = 1
-		t.Position, t.Size = UDim2.fromScale(0.06, y), UDim2.new(0.88, 0, h, 0)
-		t.FontFace = Font.fromName("Montserrat", Enum.FontWeight.Heavy)
-		t.TextScaled, t.Text, t.TextColor3 = true, text, color
-		t.Parent = b
-		local s = Instance.new("UIStroke")
-		s.Thickness, s.Color, s.Parent = thick, rgb(13, 17, 25), t
-	end
-	line(name, 0, 0.58, Color3.new(1, 1, 1), 2.5)
-	line(string.upper(title), 0.58, 0.42, accent, 2)
-end
 local METAL = Enum.Material.Metal
 
 -- 2026-12-05: Castle/Cabin/Pyramid use the owner's own NPC models (R6, made in Studio),
@@ -87,8 +69,7 @@ local function adopt(room, userName, title, accent, pos, lookAt)
 	h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	h.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	local np = m.Head:FindFirstChild("Nameplate")
-	if np then np:Destroy() end
-	nameplate(m, userName, title, accent)
+	if np then np:Destroy() end -- NPCs have no nameplates (2026-12-13)
 	m.Parent = room
 	return m
 end
@@ -216,15 +197,9 @@ do -- Igloo: Mr. Frost, snowman fisher (v3 2026-12-05: smooth ellipsoid snow, mo
 	S("TwigR", rend, rend + V(0.5, 0.15, -0.05), 0.12, STICK, root)
 
 	m.Head.CanQuery = true
-	nameplate(m, "Mr. Frost", "Snowman", rgb(127, 208, 255))
-	m.Head.Nameplate.AlwaysOnTop = true -- the hat crown would otherwise clip the text
 	m.Parent = room
-	-- v4: ~20% bigger than v3; nameplate sits right on the hat: SizeOffset lifts the gui by
-	-- half its height so its bottom edge rests 0.15 studs above the crown top.
+	-- v4: ~20% bigger than v3. No nameplate (2026-12-13, owner request).
 	m:ScaleTo(0.57)
-	local crown = m.Head
-	crown.Nameplate.SizeOffset = Vector2.new(0, 0.5)
-	crown.Nameplate.StudsOffsetWorldSpace = V(0, crown.Size.X / 2 + 0.15, 0)
 end
 
 adopt(I.CastleInterior, "Sir Gareth", "Ghost Knight", rgb(160, 240, 255), V(-83.5, -399.445, 3551), V(-121, 0, 3551))

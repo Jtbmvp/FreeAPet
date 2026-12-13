@@ -13,6 +13,8 @@ if g:GetAttribute("OriginalPivot") == nil then
 end
 g:PivotTo(g:GetPivot() * hrp.CFrame:Inverse() * rootCF)
 hrp.Anchored = true
+local hum = g:FindFirstChildOfClass("Humanoid")
+if hum then hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end -- no NPC name (2026-12-13)
 g.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- client needs Head/Neck for the look-at
 local old = g:FindFirstChild("FishingSeat")
 if old then
