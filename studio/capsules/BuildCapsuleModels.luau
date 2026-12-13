@@ -2,7 +2,7 @@
 -- BuildCapsuleModels.luau — run in Studio (Edit, command bar or MCP execute_luau).
 -- Recreates the 6 themed capsules from ReplicatedStorage.Assets.BattleCapsule (the original is only cloned,
 -- never changed) into ReplicatedStorage.Assets.Capsules: FrostCapsule, SandCapsule, LeafCapsule,
--- RoyalCapsule, QuickCapsule, ChristmasCapsule. Same rig, PrimaryPart, Motor6Ds, clip data and part names;
+-- RoyalCapsule, QuickCapsule, ChristmasCapsule, TimerCapsule, LastChanceCapsule. Same rig, PrimaryPart, Motor6Ds, clip data and part names;
 -- themed parts are extra MeshParts jointed (Motor6D) to jnt_root / jnt_lid / jnt_dial so the Open/Close/
 -- Throw/Shake/Lock clips move them with the shell.
 -- Meshes: modelled in Blender (FreeAPet-mm/assets/capsules/make_capsule_parts.py -> capsule_parts.fbx,
@@ -44,6 +44,15 @@ local MESH = {
 	Xmas_Berries = { 76423148210159, { 0.17, 0.09, 0.155 }, { 0, -0.04, -0.0025 } },
 	Xmas_BandRed = { 90823455678506, { 1.49, 1.49, 0.13 }, { 0, 0, 0.065 } },
 	Xmas_BandWhite = { 114392105981884, { 1.49, 1.49, 0.13 }, { 0, 0, 0.065 } },
+	-- batch 2: make_capsule_parts2.py -> capsule_parts2.fbx, Model 94670447404413
+	Timer_Emblem = { 127127630633056, { 0.38, 0.06, 0.38 }, { 0, -0.005, 0 } },
+	Timer_Hands = { 139440486530988, { 0.2203, 0.04, 0.1024 }, { 0.0161, -0.04, 0.0274 } },
+	Timer_HourglassFrame = { 102891108916949, { 0.22, 0.22, 0.37 }, { 0, 0, 0.185 } },
+	Timer_HourglassGlass = { 121006806915686, { 0.15, 0.15, 0.27 }, { 0, 0, 0.165 } },
+	Timer_HourglassSand = { 136000022589543, { 0.124, 0.124, 0.22 }, { 0, 0, 0.145 } },
+	Last_Emblem = { 91713735045354, { 0.488, 0.1, 0.419 }, { 0, 0, -0.037 } },
+	Last_HPFrame = { 138835521880876, { 0.36, 0.05, 0.175 }, { 0, 0, 0.0875 } },
+	Last_HPFill = { 110650461378087, { 0.06, 0.02, 0.05 }, { -0.126, -0.015, 0.12 } },
 }
 
 local SHELL = { "pet_capsule_body", "lid_armor", "handle" }
@@ -117,6 +126,26 @@ local THEMES = {
 			{ "Xmas_Star", Vector3.new(0, 2.02, 0), 1, rgb(255, 214, 72), "Neon", "jnt_dial" },
 			{ "Xmas_BandRed", Vector3.new(0, 0.36, 0), 1, rgb(214, 30, 42), "SmoothPlastic", "jnt_root" },
 			{ "Xmas_BandWhite", Vector3.new(0, 0.36, 0), 1, rgb(250, 250, 250), "SmoothPlastic", "jnt_root" },
+		} },
+	-- catch chance rises each turn (mechanic later): clock face + hourglass
+	{ name = "TimerCapsule", type = "Timer", biome = nil,
+		shell = rgb(36, 160, 165), dark = rgb(150, 162, 172), accent = rgb(110, 255, 225), glass = rgb(170, 240, 235),
+		badge = rgb(245, 248, 250),
+		parts = {
+			{ "Timer_Emblem", EMBLEM, 0.95, rgb(44, 58, 70), "SmoothPlastic", "jnt_lid" },
+			{ "Timer_Hands", EMBLEM, 0.95, rgb(28, 34, 40), "SmoothPlastic", "jnt_lid" },
+			{ "Timer_HourglassFrame", TOP, 0.9, rgb(170, 180, 190), "SmoothPlastic", "jnt_dial" },
+			{ "Timer_HourglassGlass", TOP, 0.9, rgb(210, 245, 255), "Glass", "jnt_dial", 0.35 },
+			{ "Timer_HourglassSand", TOP, 0.9, rgb(240, 200, 110), "SmoothPlastic", "jnt_dial" },
+		} },
+	-- huge catch chance under 10% HP (mechanic later): black/crimson, cracked heart, low-HP bar
+	{ name = "LastChanceCapsule", type = "LastChance", biome = nil,
+		shell = rgb(26, 22, 26), dark = rgb(96, 12, 22), accent = rgb(255, 28, 48), glass = rgb(190, 50, 60),
+		badge = rgb(16, 14, 16),
+		parts = {
+			{ "Last_Emblem", EMBLEM, 0.7, rgb(232, 30, 50), "SmoothPlastic", "jnt_lid" },
+			{ "Last_HPFrame", TOP, 1, rgb(70, 70, 78), "SmoothPlastic", "jnt_dial" },
+			{ "Last_HPFill", TOP, 1, rgb(255, 30, 40), "Neon", "jnt_dial" },
 		} },
 }
 
