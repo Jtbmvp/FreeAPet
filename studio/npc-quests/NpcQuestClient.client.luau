@@ -396,6 +396,7 @@ local QUEST_LOOK = {
 	Castle = { icon = "fx_glow", tint = Color3.fromHex("CFE4FF"), grad = { Color3.fromHex("B49CFF"), Color3.fromHex("6F4FD8") }, item = "Spirit Brazier lit" },
 	Cabin = { icon = "pets", tint = Color3.new(1, 1, 1), grad = { Color3.fromHex("8FE07A"), Color3.fromHex("3FA548") }, item = "Forest pet" },
 	Pyramid = { icon = "star", tint = Color3.new(1, 1, 1), grad = { Color3.fromHex("FFD86A"), Color3.fromHex("E09A1E") }, item = "Golden Scarab" },
+	Fisher = { icon = "pets", tint = Color3.new(1, 1, 1), grad = { Color3.fromHex("6FD3FF"), Color3.fromHex("2F8FE0") }, item = "Spirit Wolf" },
 }
 local function lookOf(id: string)
 	return QUEST_LOOK[id] or { icon = "star", tint = C.White, grad = GRAD.Gold, item = "item" }
@@ -703,9 +704,15 @@ end
 
 for _, id in QuestData.Order do
 	task.spawn(function()
-		local interiors = Workspace:WaitForChild("Map"):WaitForChild("Interiors", 60)
-		local room = interiors and interiors:WaitForChild(QuestData.Npcs[id].interior, 60)
-		local model = room and room:WaitForChild("QuestNpc", 60)
+		local npc = QuestData.Npcs[id]
+		local model
+		if npc.world then -- outdoor NPC (Fisher)
+			model = Workspace:WaitForChild(npc.world, 60)
+		else
+			local interiors = Workspace:WaitForChild("Map"):WaitForChild("Interiors", 60)
+			local room = interiors and interiors:WaitForChild(npc.interior, 60)
+			model = room and room:WaitForChild("QuestNpc", 60)
+		end
 		if model then
 			attachMarker(id, model)
 		end
@@ -842,8 +849,10 @@ RunService.Heartbeat:Connect(function()
 				near, nearDist = target, best
 			end
 		elseif hrp and not hidden and view and view.stage == "ready" and tracked(id) then
-			local room = string.gsub(npc.interior, "Interior$", "")
-			if inside == nil then
+			local room = if npc.interior then string.gsub(npc.interior, "Interior$", "") else nil
+			if not room then
+				target = if inside == nil then npcRoots[id] else nil
+			elseif inside == nil then
 				target = doorFor(npc)
 			elseif inside == room then
 				target = npcRoots[id]

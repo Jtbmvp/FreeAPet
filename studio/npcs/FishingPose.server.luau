@@ -22,6 +22,14 @@ local lPose = lBase * CFrame.Angles(0, 0.35, -L_UP)
 rShoulder.C0 = rPose
 lShoulder.C0 = lPose
 
+-- Sitting on the FishingSeat log (2026-12-13): legs forward. The head look-at is client-side
+-- (FishermanClient rotates the Neck locally), so the server never touches the Neck.
+local SIT = math.rad(86)
+local rHip = torso:WaitForChild("Right Hip") :: Motor6D
+local lHip = torso:WaitForChild("Left Hip") :: Motor6D
+rHip.C0 = rHip.C0 * CFrame.Angles(0, 0, SIT)
+lHip.C0 = lHip.C0 * CFrame.Angles(0, 0, -SIT)
+
 -- right arm world CFrame from the pose (joints may not be solved yet)
 local armCF = torso.CFrame * rPose * rShoulder.C1:Inverse()
 local hand = armCF * CFrame.new(0, -1.05, 0)

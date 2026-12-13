@@ -245,20 +245,27 @@ end
 
 -- Captures: wrap the existing outcome entry point (called by BattleService and
 -- CarryService only after the pet is confirmed in the save). Pass-through.
+local function onCaptured(player: Player, speciesId: string)
+	local species = Config.Species[speciesId]
+	if not species then
+		return
+	end
+	for npcId, npc in QuestData.Npcs do
+		local q = npc.quest
+		if q.kind == "capture" and (q.biome == nil or species.biome == q.biome) and (q.species == nil or speciesId == q.species) then
+			addProgress(player, npcId, 1)
+		end
+	end
+end
+
 local originalOutcome = ProgressionService.Outcome
 ProgressionService.Outcome = function(player: Player, kind: string, level: number, participants, token: string, ...)
 	local ok = originalOutcome(player, kind, level, participants, token, ...)
 	if ok and kind == "capture" then
 		task.defer(function()
 			local record = AnimalService.Get(token)
-			local species = record and Config.Species[record.speciesId]
-			if not species then
-				return
-			end
-			for npcId, npc in QuestData.Npcs do
-				if npc.quest.kind == "capture" and species.biome == npc.quest.biome then
-					addProgress(player, npcId, 1)
-				end
+			if record and record.speciesId then
+				onCaptured(player, record.speciesId)
 			end
 		end)
 	end
@@ -356,6 +363,9 @@ end
 
 for _, npcId in QuestData.Order do
 	local npc = QuestData.Npcs[npcId]
+	if not npc.interior then
+		continue -- outdoor NPC (Fisher): its own script owns prompt, dialogue and reward
+	end
 	task.spawn(function()
 		local interiors = Workspace:WaitForChild("Map"):WaitForChild("Interiors", 30)
 		local room = interiors and interiors:WaitForChild(npc.interior, 30)
@@ -384,6 +394,17 @@ end
 Remotes:WaitForChild("Ready").OnServerEvent:Connect(function(player)
 	pushState(player)
 end)
+
+-- Server-only: other quest owners (FishermanServer) change data.npcQuests and ask for a push.
+local ServerStorage = game:GetService("ServerStorage")
+local push = ServerStorage:FindFirstChild("NpcQuestPush") or Instance.new("BindableEvent")
+push.Name = "NpcQuestPush"
+push.Parent = ServerStorage;
+(push :: BindableEvent).Event:Connect(function(player: Player)
+	if typeof(player) == "Instance" and player:IsA("Player") then
+		pushState(player)
+	end
+end)
 Players.PlayerAdded:Connect(watch)
 for _, player in Players:GetPlayers() do
 	task.spawn(watch, player)
@@ -401,6 +422,8 @@ if game:GetService("RunService"):IsStudio() then
 			openDialog(player, a)
 		elseif what == "item" and b and items[a] and items[a][b] then
 			onItem(player, a, b, items[a][b])
+		elseif what == "capture" then
+			onCaptured(player, a) -- same matching as a real capture (a = species id)
 		elseif what == "debug" then
 			local s = sessions[player]
 			local q = questsOf(player)
