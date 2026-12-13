@@ -138,13 +138,13 @@ local THEMES = {
 			{ "Timer_HourglassGlass", TOP, 0.9, rgb(210, 245, 255), "Glass", "jnt_dial", 0.35 },
 			{ "Timer_HourglassSand", TOP, 0.9, rgb(240, 200, 110), "SmoothPlastic", "jnt_dial" },
 		} },
-	-- huge catch chance under 10% HP (mechanic later): black/crimson, cracked heart, low-HP bar
+	-- huge catch chance under 10% HP (mechanic later): wine/maroon + crimson (two reds), cracked heart, low-HP bar
 	{ name = "LastChanceCapsule", type = "LastChance", biome = nil,
-		shell = rgb(26, 22, 26), dark = rgb(96, 12, 22), accent = rgb(255, 28, 48), glass = rgb(190, 50, 60),
-		badge = rgb(16, 14, 16),
+		shell = rgb(110, 16, 34), dark = rgb(58, 8, 18), accent = rgb(255, 28, 48), glass = rgb(190, 50, 60),
+		badge = rgb(58, 8, 18),
 		parts = {
 			{ "Last_Emblem", EMBLEM, 0.7, rgb(232, 30, 50), "SmoothPlastic", "jnt_lid" },
-			{ "Last_HPFrame", TOP, 1, rgb(70, 70, 78), "SmoothPlastic", "jnt_dial" },
+			{ "Last_HPFrame", TOP, 1, rgb(76, 26, 34), "SmoothPlastic", "jnt_dial" },
 			{ "Last_HPFill", TOP, 1, rgb(255, 30, 40), "Neon", "jnt_dial" },
 		} },
 }
