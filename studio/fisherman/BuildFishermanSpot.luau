@@ -41,7 +41,7 @@ for _, e in { -1, 1 } do
 	ring.Anchored, ring.CanCollide = true, false
 	ring.Parent = seat
 end
--- Remotes: ReplicatedStorage.Fisherman.Remotes { Dialog: RemoteEvent, Action: RemoteEvent, Buy: RemoteFunction }
+-- Remotes: ReplicatedStorage.Fisherman.Remotes { Dialog: RemoteEvent, Action: RemoteEvent }
 local RS = game:GetService("ReplicatedStorage")
 local f = RS:FindFirstChild("Fisherman") or Instance.new("Folder")
 f.Name = "Fisherman"
@@ -49,7 +49,7 @@ f.Parent = RS
 local r = f:FindFirstChild("Remotes") or Instance.new("Folder")
 r.Name = "Remotes"
 r.Parent = f
-for name, cls in { Dialog = "RemoteEvent", Action = "RemoteEvent", Buy = "RemoteFunction" } do
+for name, cls in { Dialog = "RemoteEvent", Action = "RemoteEvent" } -- shop remotes: ReplicatedStorage.TravelerShop do
 	if not r:FindFirstChild(name) then
 		local x = Instance.new(cls)
 		x.Name = name

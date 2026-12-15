@@ -10,9 +10,8 @@ Flow (server-authoritative, saved in the profile):
 3. Return: he thanks the player and opens the menu: shop / Nature Capsule (later the Lumberjack) story / goodbye.
 4. Story of Grimsaw, the villain lumberjack (not Bram; 8 pages + an ending): the first time only, he gives 1 free `LeafCapsule` (Nature Capsule) and sets
    `data.fisherman.natureTold = true`, which unlocks it in the shop.
-5. Shop: QuickCapsule $150 and LeafCapsule $400 (locked until the story). Counts go to
-   `data.capsuleStock[id]`; Basic Pet Capsules stay in `data.capsules`. These capsules have no capture
-   mechanics yet.
+5. Shop: since 2026-12-15 the shared Traveler's Shop (../traveler-shop/): Quick unlocks with the quest, Nature with the
+   story. These capsules have no capture mechanics yet.
 
 | Studio | File |
 |---|---|
@@ -20,7 +19,7 @@ Flow (server-authoritative, saved in the profile):
 | ReplicatedStorage.CinematicDialogue (reusable) | CinematicDialogue.luau |
 | ServerScriptService.FishermanServer | FishermanServer.server.luau |
 | StarterPlayer.StarterPlayerScripts.FishermanClient | FishermanClient.client.luau |
-| Workspace.Gui position, FishingSeat, remotes | BuildFishermanSpot.luau (run once) |
+| Workspace.Gui position, FishingSeat, remotes (Buy removed 2026-12-15) | BuildFishermanSpot.luau (run once) |
 | Workspace.Gui.FishingPose (sitting hips) | ../npcs/FishingPose.server.luau |
 | QuestData / NpcQuestServer / NpcQuestClient (Fisher entry, species filter, `world` NPC, ServerStorage.NpcQuestPush) | ../npc-quests/ |
 

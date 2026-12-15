@@ -19,11 +19,11 @@ local PlayerData = require(Services.PlayerDataService)
 local PlayerState = require(Services.PlayerStateService)
 local NotifyService = require(Services.NotifyService)
 local Guard = require(Services.PlayerMutationGuard)
+local TravelerShop = require(ServerScriptService:WaitForChild("TravelerShop")) -- shared shop (2026-12-15)
 
 local Remotes = Folder:WaitForChild("Remotes")
 local DialogRemote = Remotes:WaitForChild("Dialog") :: RemoteEvent -- server -> client
 local ActionRemote = Remotes:WaitForChild("Action") :: RemoteEvent -- client -> server (option id / "close")
-local BuyRemote = Remotes:WaitForChild("Buy") :: RemoteFunction -- client -> server (capsule id)
 
 local GOAL = QuestData.Npcs[D.QUEST_ID].quest.goal
 
@@ -100,21 +100,6 @@ local function pushQuests(player: Player)
 	end
 end
 
-local function shopView(data: any)
-	local items = {}
-	for _, item in D.Shop do
-		table.insert(items, {
-			id = item.id,
-			name = item.name,
-			price = item.price,
-			blurb = item.blurb,
-			owned = tonumber(data[D.STOCK_KEY][item.id]) or 0,
-			locked = item.needsStory and data[D.STATE_KEY].natureTold ~= true,
-		})
-	end
-	return { cash = data.cash or 0, basic = data.capsules or 0, items = items }
-end
-
 -- One dialogue page: text + the option ids the client may answer with.
 local function send(player: Player, node: string, text: string, options: { { string } }, step: number?)
 	local allowed, list = {}, {}
@@ -172,7 +157,7 @@ local function storyEnd(player: Player, data: any)
 	stock[D.FREE_CAPSULE] = math.clamp((tonumber(stock[D.FREE_CAPSULE]) or 0) + 1, 0, D.MAX_STOCK)
 	state.natureTold, state.toldAt = true, os.time()
 	PlayerData.SaveNow(player)
-	notify(player, "+1 Nature Capsule! It's now in the Fisherman's Shop too.", "success")
+	notify(player, "+1 Nature Capsule! It's now in the Traveler's Shop too.", "success")
 	send(player, "storyEnd", LINES.gift, { { "menu", "Thank you!" } })
 end
 
@@ -214,14 +199,14 @@ local function onAction(player: Player, id: unknown)
 		local entry = data[QuestData.SAVE_KEY][D.QUEST_ID]
 		entry.state, entry.claimedAt = "done", os.time()
 		PlayerData.SaveNow(player)
-		notify(player, "Quest complete! The Fisherman's Shop is now open to you.", "success")
+		notify(player, "Quest complete! The Traveler's Shop is now open to you.", "success")
 		pushQuests(player)
 		sendMenu(player, data, LINES.thanks)
 	elseif stage ~= "done" then
 		close(player) -- shop / story only after the quest
 	elseif id == "shop" then
-		sessions[player] = { node = "shop", options = {}, at = now, step = 0 }
-		DialogRemote:FireClient(player, { kind = "shop", view = shopView(data) })
+		close(player)
+		TravelerShop.Open(player, root)
 	elseif id == "story" or id == "next" then
 		local step = if id == "story" then 1 else session.step + 1
 		if step <= #LINES.story then
@@ -232,45 +217,6 @@ local function onAction(player: Player, id: unknown)
 	elseif id == "menu" then
 		sendMenu(player, data, LINES.menu)
 	end
-end
-
-local function onBuy(player: Player, itemId: unknown)
-	if typeof(itemId) ~= "string" or #itemId > 32 then
-		return { ok = false, msg = "Invalid item." }
-	end
-	local now = os.clock()
-	if now - (lastAction[player] or -math.huge) < 0.25 then
-		return { ok = false, msg = "Slow down!" }
-	end
-	lastAction[player] = now
-	local data = dataOf(player)
-	local item = D.ShopById[itemId]
-	local session = sessions[player]
-	if not data or not item then
-		return { ok = false, msg = "Invalid item." }
-	end
-	if stageOf(data) ~= "done" or not session or session.node ~= "shop" or now - session.at > 900 then
-		return { ok = false, msg = "Talk to the Fisherman first." }
-	end
-	if player:GetAttribute("InBattle") or not near(player, D.SHOP_DISTANCE) then
-		return { ok = false, msg = "Too far from the Fisherman." }
-	end
-	if item.needsStory and data[D.STATE_KEY].natureTold ~= true then
-		return { ok = false, msg = "Talk to the Fisherman about it first.", view = shopView(data) }
-	end
-	local stock = data[D.STOCK_KEY]
-	local owned = tonumber(stock[item.id]) or 0
-	if owned >= D.MAX_STOCK then
-		return { ok = false, msg = "You can't carry more of these.", view = shopView(data) }
-	end
-	if Guard.IsBusy(player) then
-		return { ok = false, msg = "Your save is busy, try again in a second." }
-	end
-	if not PlayerState.TrySpend(player, item.price) then
-		return { ok = false, msg = "Not enough Cash.", view = shopView(data) }
-	end
-	stock[item.id] = owned + 1
-	return { ok = true, msg = `+1 {item.name}!`, view = shopView(data) }
 end
 
 local prompt = root:FindFirstChild("TalkPrompt") :: ProximityPrompt?
@@ -289,7 +235,6 @@ if not prompt then
 end
 (prompt :: ProximityPrompt).Triggered:Connect(open)
 ActionRemote.OnServerEvent:Connect(onAction)
-BuyRemote.OnServerInvoke = onBuy
 Players.PlayerRemoving:Connect(function(player)
 	sessions[player], lastAction[player] = nil, nil
 end)
@@ -306,7 +251,7 @@ if game:GetService("RunService"):IsStudio() then
 			onAction(player, a)
 		elseif what == "buy" then
 			lastAction[player] = nil
-			return onBuy(player, a)
+			return TravelerShop.Buy(player, a)
 		elseif what == "reset" then -- wipe this player's Fisherman progress (QA only)
 			local data = dataOf(player)
 			if data then

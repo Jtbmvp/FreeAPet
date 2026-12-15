@@ -28,6 +28,7 @@ export type Npc = {
 	title: string,
 	reward: { cash: number, capsules: number },
 	rewardText: string?, -- non-cash reward shown in the Quests panel
+	rewardNote: string?, -- small line under rewardText (default "Unlocks a shop")
 	quest: Quest,
 	accent: Color3,
 	lines: {
@@ -39,7 +40,7 @@ export type Npc = {
 	},
 }
 
-QuestData.Order = { "Igloo", "Castle", "Cabin", "Pyramid", "Fisher" }
+QuestData.Order = { "Igloo", "Castle", "Cabin", "Pyramid", "Fisher", "Thirsty" }
 
 QuestData.Npcs = {
 	Igloo = {
@@ -141,13 +142,29 @@ QuestData.Npcs = {
 		name = "Fisherman",
 		title = "Old Angler",
 		reward = { cash = 0, capsules = 0 },
-		rewardText = "Fisherman's Shop",
+		rewardText = "Traveler's Shop",
 		accent = Color3.fromHex("6FD3FF"),
 		quest = {
 			kind = "capture", species = "SpiritWolf", goal = 1,
 			label = "Spirit Wolf caught", icon = "🐺",
 		},
 		lines = { offer = {}, active = "", ready = "", reward = "", done = "" }, -- see ReplicatedStorage.Fisherman.FishermanData
+	},
+	-- Desert (2026-12-15). Dialogue, shop and reward: ServerScriptService.ThirstyManServer.
+	Thirsty = {
+		id = "Thirsty",
+		world = "Thirsty Man",
+		name = "Thirsty Man",
+		title = "Lost Wanderer",
+		reward = { cash = 0, capsules = 0 },
+		rewardText = "Timer + Desert Capsules",
+		rewardNote = "Added to the shop",
+		accent = Color3.fromHex("FFB45A"),
+		quest = {
+			kind = "capture", species = "SandWyrm", goal = 1,
+			label = "Sand Wyrm caught", icon = "🐛",
+		},
+		lines = { offer = {}, active = "", ready = "", reward = "", done = "" }, -- see ThirstyManServer
 	},
 } :: { [string]: Npc }
 function QuestData.DescribeReward(reward: { cash: number, capsules: number }): string
