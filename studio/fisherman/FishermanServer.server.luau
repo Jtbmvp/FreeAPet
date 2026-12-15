@@ -20,6 +20,7 @@ local PlayerState = require(Services.PlayerStateService)
 local NotifyService = require(Services.NotifyService)
 local Guard = require(Services.PlayerMutationGuard)
 local TravelerShop = require(ServerScriptService:WaitForChild("TravelerShop")) -- shared shop (2026-12-15)
+local QuestTargets = require(ServerScriptService:WaitForChild("QuestTargetService")) -- quest pet spawn (2026-12-15)
 
 local Remotes = Folder:WaitForChild("Remotes")
 local DialogRemote = Remotes:WaitForChild("Dialog") :: RemoteEvent -- server -> client
@@ -134,6 +135,7 @@ local function open(player: Player)
 	if stage == "offer" then
 		send(player, "offer", LINES.offer, { { "accept", "I'll capture it for you." }, { "later", "Not now." } })
 	elseif stage == "active" then
+		QuestTargets.ForQuest(player, data, D.QUEST_ID, root, "The Spirit Wolf is prowling near the lake again! Look for the glow.")
 		send(player, "active", LINES.active, { { "bye", "I'm on it." } })
 	elseif stage == "ready" then
 		send(player, "ready", LINES.ready, { { "claim", "You're welcome!" } })
@@ -189,6 +191,7 @@ local function onAction(player: Player, id: unknown)
 	elseif id == "accept" and stage == "offer" then
 		data[QuestData.SAVE_KEY][D.QUEST_ID] = { state = "active", progress = 0, acceptedAt = os.time() }
 		notify(player, "New quest from the Fisherman: catch the Spirit Wolf in the Forest!")
+		QuestTargets.ForQuest(player, data, D.QUEST_ID, root, "A Spirit Wolf appeared near the lake! Look for the glow.")
 		pushQuests(player)
 		send(player, "accepted", LINES.accepted, { { "bye", "Leave it to me." } })
 	elseif id == "claim" and stage == "ready" then

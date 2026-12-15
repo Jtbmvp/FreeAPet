@@ -14,6 +14,7 @@ local Folder = ReplicatedStorage:WaitForChild("ThirstyMan")
 local D = require(Folder:WaitForChild("ThirstyData"))
 local QuestData = require(ReplicatedStorage:WaitForChild("NpcQuests"):WaitForChild("QuestData"))
 local TravelerShop = require(ServerScriptService:WaitForChild("TravelerShop"))
+local QuestTargets = require(ServerScriptService:WaitForChild("QuestTargetService")) -- quest pet spawn
 
 local Services = ServerScriptService:WaitForChild("Server"):WaitForChild("Services")
 local PlayerData = require(Services.PlayerDataService)
@@ -133,6 +134,7 @@ local function open(player: Player)
 	if stage == "offer" then
 		send(player, "offer", LINES.offer, { { "what", "What happened to you?" }, { "accept", "I'll help you." }, { "later", "Sorry, I have to go." } })
 	elseif stage == "active" then
+		QuestTargets.ForQuest(player, data, D.QUEST_ID, root, "The Sand Wyrm surfaced near the Thirsty Man again! Look for the glow.")
 		send(player, "active", LINES.active, { { "bye", "I'm on it." } })
 	elseif stage == "ready" then
 		send(player, "ready", LINES.ready, { { "claim", "You're welcome!" } })
@@ -189,6 +191,7 @@ local function onAction(player: Player, id: unknown)
 	elseif id == "accept" and stage == "offer" then
 		data[QuestData.SAVE_KEY][D.QUEST_ID] = { state = "active", progress = 0, acceptedAt = os.time() }
 		notify(player, "New quest from the Thirsty Man: catch the Sand Wyrm in the Desert!")
+		QuestTargets.ForQuest(player, data, D.QUEST_ID, root, "A Sand Wyrm surfaced nearby! Look for the glow.")
 		pushQuests(player)
 		send(player, "accepted", LINES.accepted, { { "bye", "Hang in there." } })
 	elseif id == "claim" and stage == "ready" then
