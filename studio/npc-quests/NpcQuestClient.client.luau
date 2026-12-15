@@ -645,24 +645,55 @@ local function doorFor(npc: any): BasePart?
 end
 
 ---------------------------------------------------------------- NPC markers
-local markers: { [string]: TextLabel } = {}
+-- (2026-12-13) Smaller markers with a thin outline; "active" is an animated 3-dot typing indicator;
+-- shown only within MARKER_RANGE studs of the player, with a short fade at the edge.
+local MARKER_SIZE, MARKER_RANGE, MARKER_FADE = 28, 35, 6
+type Marker = { board: BillboardGui, text: TextLabel, stroke: UIStroke, dots: Frame, dot: { Frame } }
+local markers: { [string]: Marker } = {}
 local npcRoots: { [string]: BasePart } = {}
 
 local function refreshMarkers()
-	for id, text in markers do
+	for id, m in markers do
 		local view = state[id]
 		local stageName = view and view.stage or "offer"
+		m.dots.Visible = stageName == "active"
 		if stageName == "offer" then
-			text.Text, text.TextColor3, text.Visible = "!", C.Gold, true
+			m.text.Text, m.text.TextColor3, m.text.Visible = "!", C.Gold, true
 		elseif stageName == "ready" then
-			text.Text, text.TextColor3, text.Visible = "?", C.Ok, true
-		elseif stageName == "active" then
-			text.Text, text.TextColor3, text.Visible = "...", C.Muted, true
+			m.text.Text, m.text.TextColor3, m.text.Visible = "?", C.Ok, true
 		else
-			text.Visible = false
+			m.text.Visible = false
 		end
 	end
 end
+
+RunService.RenderStepped:Connect(function()
+	local character = player.Character
+	local me = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local t = os.clock()
+	for _, m in markers do
+		local head = m.board.Adornee :: BasePart?
+		local d = if me and head then (head.Position - me.Position).Magnitude else math.huge
+		local a = math.clamp((MARKER_RANGE - d) / MARKER_FADE, 0, 1)
+		m.board.Enabled = a > 0
+		if a > 0 then
+			m.text.TextTransparency = 1 - a
+			m.stroke.Transparency = 1 - a
+			if m.dots.Visible then
+				for i, dot in m.dot do
+					local phase = (t * 2.4 - i * 0.28) % 1.4
+					local bob = if phase < 0.7 then math.sin(phase / 0.7 * math.pi) else 0
+					dot.Position = UDim2.new(0.5, (i - 2) * 8, 0.5, -bob * 4)
+					dot.BackgroundTransparency = 1 - a * (0.45 + 0.55 * bob)
+					local ds = dot:FindFirstChildOfClass("UIStroke")
+					if ds then
+						ds.Transparency = 1 - a * (0.35 + 0.65 * bob)
+					end
+				end
+			end
+		end
+	end
+end)
 
 local function attachMarker(id: string, model: Model)
 	local head = model:WaitForChild("Head", 30) :: BasePart?
@@ -675,16 +706,17 @@ local function attachMarker(id: string, model: Model)
 	billboard.Name = "QuestMarker"
 	billboard.Adornee = head
 	billboard.AlwaysOnTop = true
-	billboard.Size = UDim2.fromOffset(40, 40)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, 4.6, 0)
+	billboard.Size = UDim2.fromOffset(MARKER_SIZE, MARKER_SIZE)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 4.4, 0)
 	-- Stack just above the NPC nameplate in screen pixels, so it never overlaps at any distance.
 	local plate = head:FindFirstChild("Nameplate")
 	if plate and plate:IsA("BillboardGui") and plate.Size.Y.Scale == 0 then
 		local plateTop = (plate.SizeOffset.Y + 0.5) * plate.Size.Y.Offset
 		billboard.StudsOffsetWorldSpace = plate.StudsOffsetWorldSpace
-		billboard.SizeOffset = Vector2.new(0, (plateTop + 2 + 20) / 40)
+		billboard.SizeOffset = Vector2.new(0, (plateTop + 2 + MARKER_SIZE / 2) / MARKER_SIZE)
 	end
-	billboard.MaxDistance = 80
+	billboard.MaxDistance = MARKER_RANGE + 1
+	billboard.Enabled = false
 	billboard.Parent = gui
 	local text = Instance.new("TextLabel")
 	text.BackgroundTransparency = 1
@@ -695,10 +727,29 @@ local function attachMarker(id: string, model: Model)
 	text.TextColor3 = C.Gold
 	text.Parent = billboard
 	local s = Instance.new("UIStroke")
-	s.Thickness = 3
+	s.Thickness = 1.5
 	s.Color = C.Outline
 	s.Parent = text
-	markers[id] = text
+	local dots = Instance.new("Frame") -- "active": typing-indicator dots
+	dots.Name = "Dots"
+	dots.BackgroundTransparency = 1
+	dots.Size = UDim2.fromScale(1, 1)
+	dots.Visible = false
+	dots.Parent = billboard
+	local dotList = {}
+	for i = 1, 3 do
+		local dot = Instance.new("Frame")
+		dot.AnchorPoint = Vector2.new(0.5, 0.5)
+		dot.Size = UDim2.fromOffset(5, 5)
+		dot.Position = UDim2.new(0.5, (i - 2) * 8, 0.5, 0)
+		dot.BackgroundColor3 = Color3.new(1, 1, 1)
+		dot.BorderSizePixel = 0
+		dot.Parent = dots
+		corner(dot, 3)
+		stroke(dot, 1)
+		dotList[i] = dot
+	end
+	markers[id] = { board = billboard, text = text, stroke = s, dots = dots, dot = dotList }
 	refreshMarkers()
 end
 
