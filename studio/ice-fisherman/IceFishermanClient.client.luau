@@ -149,7 +149,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local origin = torsoCF * base.neck.Position
 	local target: Vector3? = nil
 	if dialogue then
-		target = Workspace.CurrentCamera.CFrame.Position
+		target = Cinematic.eyes() or Workspace.CurrentCamera.CFrame.Position -- looks into the player's eyes
 	else
 		local best = LOOK_RANGE
 		for _, other in Players:GetPlayers() do

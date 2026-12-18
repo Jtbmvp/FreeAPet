@@ -1,10 +1,12 @@
 --!nonstrict
--- NpcQuestClient (MIDAS, 2026-11-29): dialogue card, quest state for the HUD Quests panel, reward card (Cash + Capsules),
+-- NpcQuestClient (MIDAS, 2026-11-29): quest state for the HUD Quests panel, reward card (Cash + Capsules),
 -- NPC "!"/"?" markers and per-player quest items. Only asks the server
 -- (NpcQuests.Remotes.Action); the server decides everything.
+-- (2026-12-18) The dialogue is CinematicDialogue now (over-the-shoulder camera, serif text, numbered
+-- options), like every other NPC; the old dialogue card is gone. The interior NPCs' heads look at the
+-- nearest player, and into the talking player's eyes during the dialogue.
 -- Style follows the game HUD (DesignUI Theme: dark outlined panels, Montserrat
 -- Heavy, gold/green gradients). Buttons get the game click via UIButtonSounds.
-local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -40,13 +42,11 @@ local GRAD = {
 }
 local FONT_TITLE = Font.fromName("Montserrat", Enum.FontWeight.Heavy)
 local FONT_BODY = Font.fromName("Montserrat", Enum.FontWeight.SemiBold)
-local FONT_NUM = Font.fromName("FredokaOne")
+local FONT_NUM = Font.fromName("Montserrat", Enum.FontWeight.ExtraBold)
 local REF = Vector2.new(750, 369)
 
 local state: { [string]: any } = {}
 local current: any = nil -- open dialogue message
-local pageIndex = 1
-local typing = 0
 
 ---------------------------------------------------------------- UI helpers
 local function corner(parent: Instance, radius: number)
@@ -146,76 +146,13 @@ end
 rescale()
 Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 
----------------------------------------------------------------- Dialogue card
-local card = Instance.new("Frame")
-card.Name = "Dialog"
-card.AnchorPoint = Vector2.new(0.5, 1)
-card.Position = UDim2.new(0.5, 0, 1, -14)
-card.Size = UDim2.fromOffset(440, 112)
-card.BackgroundColor3 = C.Dark
-card.BackgroundTransparency = 0.06
-card.Visible = false
-card.Parent = stage
-corner(card, 12)
-stroke(card, 2.5)
-
-local nameTag = Instance.new("Frame")
-nameTag.Name = "NameTag"
-nameTag.Position = UDim2.fromOffset(14, -13)
-nameTag.Size = UDim2.fromOffset(160, 24)
-nameTag.BackgroundColor3 = C.White
-nameTag.Parent = card
-corner(nameTag, 8)
-stroke(nameTag, 2)
-gradient(nameTag, GRAD.Gold)
-local nameText = label(nameTag, "", FONT_TITLE, 12)
-nameText.Position = UDim2.fromOffset(9, 0)
-nameText.Size = UDim2.new(1, -12, 1, 0)
-nameText.RichText = true
-nameText.TextScaled = false
-
-local body = label(card, "", FONT_BODY, 12, C.White)
-body.Name = "Body"
-body.Position = UDim2.fromOffset(16, 18)
-body.Size = UDim2.new(1, -32, 0, 54)
-body.TextWrapped = true
-body.TextYAlignment = Enum.TextYAlignment.Top
-body.RichText = true
-local bodyStroke = body:FindFirstChildOfClass("UIStroke")
-if bodyStroke then
-	bodyStroke.Thickness = 0.8
-end
-
-local progressText = label(card, "", FONT_NUM, 12, C.Gold)
-progressText.Name = "Progress"
-progressText.Position = UDim2.fromOffset(16, 78)
-progressText.Size = UDim2.fromOffset(200, 22)
-
-local buttonRow = Instance.new("Frame")
-buttonRow.Name = "Buttons"
-buttonRow.BackgroundTransparency = 1
-buttonRow.AnchorPoint = Vector2.new(1, 1)
-buttonRow.Position = UDim2.new(1, -12, 1, -10)
-buttonRow.Size = UDim2.fromOffset(300, 26)
-buttonRow.Parent = card
-local rowLayout = Instance.new("UIListLayout")
-rowLayout.FillDirection = Enum.FillDirection.Horizontal
-rowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
-rowLayout.Padding = UDim.new(0, 8)
-rowLayout.Parent = buttonRow
-
-local nextButton = button(buttonRow, "Next", GRAD.Blue, 80)
-nextButton.LayoutOrder = 1
-local acceptButton = button(buttonRow, "Accept", GRAD.Green, 96)
-acceptButton.LayoutOrder = 2
-local claimButton = button(buttonRow, "Claim reward", GRAD.Gold, 120)
-claimButton.LayoutOrder = 3
-local closeButton = button(buttonRow, "Close", GRAD.Grey, 80)
-closeButton.LayoutOrder = 4
-
-local cardScale = Instance.new("UIScale")
-cardScale.Parent = card
+---------------------------------------------------------------- Dialogue (2026-12-18: CinematicDialogue)
+-- Same over-the-shoulder camera, serif text, numbered options and typewriter as the outdoor NPCs. The
+-- server still decides everything (open / accept / claim / close); this only maps its pages to options.
+local Cinematic = require(ReplicatedStorage:WaitForChild("CinematicDialogue"))
+local npcModels: { [string]: Model } = {}
+local dialogue: any = nil
+local nodeToken = 0
 
 local function closeDialog(tell: boolean)
 	if not current then
@@ -225,99 +162,77 @@ local function closeDialog(tell: boolean)
 		ActionRemote:FireServer(current.npcId, "close")
 	end
 	current = nil
-	typing += 1
-	ContextActionService:UnbindAction("NpcQuestClose")
-	local tween = TweenService:Create(cardScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.85 })
-	tween:Play()
-	task.delay(0.14, function()
-		if not current then
-			card.Visible = false
-		end
-	end)
+	nodeToken += 1
+	local d = dialogue
+	dialogue = nil
+	if d then
+		d:close()
+	end
 end
 
-local function typeText(text: string)
-	typing += 1
-	local token = typing
-	body.Text = text
-	body.MaxVisibleGraphemes = 0
-	local total = utf8.len(text) or #text
-	task.spawn(function()
-		local shown = 0
-		while shown < total and token == typing do
-			shown = math.min(total, shown + 2)
-			body.MaxVisibleGraphemes = shown
-			task.wait(0.016)
-		end
-		if token == typing then
-			body.MaxVisibleGraphemes = -1
-		end
-	end)
-end
-
-local function renderPage()
-	if not current then
+-- Plays `lines` ("Go on." between them); the last line shows `choices` and calls onPick(index or nil).
+local function say(lines: { string }, choices: { string }, onPick: (number?) -> ())
+	nodeToken += 1
+	local token = nodeToken
+	local d = dialogue
+	if not d then
 		return
 	end
-	local pages = current.pages
-	local last = pageIndex >= #pages
-	typeText(pages[pageIndex])
-	nextButton.Visible = not last
-	acceptButton.Visible = last and current.stage == "offer"
-	claimButton.Visible = last and current.stage == "ready"
-	closeButton.Visible = true
-	if current.stage == "active" or current.stage == "ready" then
-		progressText.Text = `{current.label}: {math.min(current.progress, current.goal)}/{current.goal}`
-	elseif current.stage == "offer" and last then
-		local rewardText = current.rewardText or "Cash + Pet Capsules"
-		progressText.Text = `Reward: {rewardText}`
-	else
-		progressText.Text = ""
-	end
+	task.spawn(function()
+		for i, text in lines do
+			local last = i == #lines
+			local pick = d:ask(text, if last then choices else { "Go on." })
+			if token ~= nodeToken or d ~= dialogue then
+				return
+			end
+			if last or not pick then
+				onPick(if last then pick else nil)
+				return
+			end
+		end
+	end)
 end
 
 local function openDialog(message: any)
+	local model = npcModels[message.npcId]
+	local head = model and model:FindFirstChild("Head")
+	if not head or typeof(message.pages) ~= "table" or #message.pages == 0 then
+		ActionRemote:FireServer(message.npcId, "close")
+		return
+	end
 	current = message
-	pageIndex = 1
-	nameText.Text = `{message.name}  <font transparency="0.25" size="10">{string.upper(message.title)}</font>`
-	card.Visible = true
-	cardScale.Scale = 0.85
-	TweenService:Create(cardScale, TweenInfo.new(0.22, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-	renderPage()
-	ContextActionService:BindActionAtPriority("NpcQuestClose", function(_, inputState)
-		if inputState == Enum.UserInputState.Begin then
-			closeDialog(true)
-			return Enum.ContextActionResult.Sink
-		end
-		return Enum.ContextActionResult.Pass
-	end, false, 3200, Enum.KeyCode.Escape, Enum.KeyCode.ButtonB)
+	if not dialogue or not dialogue:isOpen() then
+		dialogue = Cinematic.open({ subject = model :: Model, focus = head :: BasePart })
+	end
+	local lines = table.clone(message.pages)
+	local n = #lines
+	local function closeOn(_pick: number?)
+		closeDialog(true)
+	end
+	if message.stage == "offer" then
+		lines[n] ..= `  (Reward: {message.rewardText or "Cash + Pet Capsules"})`
+		say(lines, { "I'll do it.", "Maybe later." }, function(pick)
+			if pick == 1 then
+				ActionRemote:FireServer(message.npcId, "accept") -- the server answers "accepted"
+			else
+				closeDialog(true)
+			end
+		end)
+	elseif message.stage == "ready" then
+		say(lines, { "Here you go!", "Not yet." }, function(pick)
+			if pick == 1 then
+				ActionRemote:FireServer(message.npcId, "claim") -- the server answers "reward" or "busy"
+			else
+				closeDialog(true)
+			end
+		end)
+	elseif message.stage == "active" then
+		lines[n] ..= `  ({message.label}: {math.min(message.progress, message.goal)}/{message.goal})`
+		say(lines, { "I'm on it." }, closeOn)
+	else
+		say(lines, { "Goodbye." }, closeOn)
+	end
 end
-
-nextButton.Activated:Connect(function()
-	if not current then
-		return
-	end
-	if body.MaxVisibleGraphemes ~= -1 then
-		typing += 1
-		body.MaxVisibleGraphemes = -1 -- first click finishes the line
-		return
-	end
-	pageIndex = math.min(#current.pages, pageIndex + 1)
-	renderPage()
-end)
-acceptButton.Activated:Connect(function()
-	if current then
-		ActionRemote:FireServer(current.npcId, "accept")
-	end
-end)
-claimButton.Activated:Connect(function()
-	if current then
-		ActionRemote:FireServer(current.npcId, "claim")
-	end
-end)
-closeButton.Activated:Connect(function()
-	closeDialog(true)
-end)
 
 ---------------------------------------------------------------- Reward card
 local reward = Instance.new("Frame")
@@ -392,8 +307,8 @@ end)
 -- name, progress bar and count. Waypoints + toasts below.
 local Icons = if okImages and type(HudImages) == "table" then HudImages else {}
 local QUEST_LOOK = {
-	Igloo = { icon = "fx_sparkle", tint = Color3.fromHex("E8F8FF"), grad = { Color3.fromHex("8ED8FF"), Color3.fromHex("3E9BE0") }, item = "Frost Crystal" },
-	Castle = { icon = "fx_glow", tint = Color3.fromHex("CFE4FF"), grad = { Color3.fromHex("B49CFF"), Color3.fromHex("6F4FD8") }, item = "Spirit Brazier lit" },
+	Igloo = { icon = "frostCrystal", tint = Color3.new(1, 1, 1), grad = { Color3.fromHex("8ED8FF"), Color3.fromHex("3E9BE0") }, item = "Frost Crystal" },
+	Castle = { icon = "spiritBrazier", tint = Color3.new(1, 1, 1), grad = { Color3.fromHex("B49CFF"), Color3.fromHex("6F4FD8") }, item = "Spirit Brazier lit" },
 	Cabin = { icon = "pets", tint = Color3.new(1, 1, 1), grad = { Color3.fromHex("8FE07A"), Color3.fromHex("3FA548") }, item = "Forest pet" },
 	Pyramid = { icon = "star", tint = Color3.new(1, 1, 1), grad = { Color3.fromHex("FFD86A"), Color3.fromHex("E09A1E") }, item = "Golden Scarab" },
 	Fisher = { icon = "pets", tint = Color3.new(1, 1, 1), grad = { Color3.fromHex("6FD3FF"), Color3.fromHex("2F8FE0") }, item = "Spirit Wolf" },
@@ -756,6 +671,53 @@ local function attachMarker(id: string, model: Model)
 	refreshMarkers()
 end
 
+---------------------------------------------------------------- Head look (2026-12-18)
+-- Interior R6 NPCs (Sir Gareth, Bram, Dr. Amira): local Neck.C0, smooth and clamped, towards the nearest
+-- player; while you talk to one, into your eyes (CinematicDialogue.eyes), never the camera.
+type HeadRig = { head: BasePart, torso: BasePart, neck: Motor6D, base: CFrame, yaw: number, pitch: number }
+local headRigs: { [string]: HeadRig } = {}
+local function watchHead(id: string, model: Model)
+	local torso = model:WaitForChild("Torso", 30)
+	local head = model:WaitForChild("Head", 30)
+	local neck = torso and torso:WaitForChild("Neck", 10)
+	if torso and torso:IsA("BasePart") and head and head:IsA("BasePart") and neck and neck:IsA("Motor6D") then
+		headRigs[id] = { head = head, torso = torso, neck = neck, base = neck.C0, yaw = 0, pitch = 0 }
+	end
+end
+RunService.RenderStepped:Connect(function(dt)
+	local camPos = Workspace.CurrentCamera.CFrame.Position
+	for id, rig in headRigs do
+		if not rig.neck.Parent or (camPos - rig.head.Position).Magnitude > 120 then
+			continue
+		end
+		local origin = rig.torso.CFrame * rig.base.Position
+		local target: Vector3? = if current and current.npcId == id then Cinematic.eyes() else nil
+		if not target then
+			local best = 20
+			for _, other in Players:GetPlayers() do
+				local h = other.Character and other.Character:FindFirstChild("Head")
+				local d = h and (h.Position - origin).Magnitude
+				if d and d < best then
+					best, target = d, h.Position
+				end
+			end
+		end
+		local ty, tp = 0, 0
+		if target then
+			local d = rig.torso.CFrame:VectorToObjectSpace(target - origin)
+			local y = math.atan2(-d.X, -d.Z)
+			if math.abs(y) < math.rad(125) then -- not right behind
+				ty = math.clamp(y, -math.rad(70), math.rad(70))
+				tp = math.clamp(math.atan2(d.Y, Vector2.new(d.X, d.Z).Magnitude), -math.rad(35), math.rad(30))
+			end
+		end
+		local a = 1 - math.exp(-dt * 5)
+		rig.yaw += (ty - rig.yaw) * a
+		rig.pitch += (tp - rig.pitch) * a
+		rig.neck.C0 = CFrame.new(rig.base.Position) * CFrame.fromEulerAnglesYXZ(rig.pitch, rig.yaw, 0) * rig.base.Rotation
+	end
+end)
+
 for _, id in QuestData.Order do
 	task.spawn(function()
 		local npc = QuestData.Npcs[id]
@@ -768,6 +730,10 @@ for _, id in QuestData.Order do
 			model = room and room:WaitForChild("QuestNpc", 60)
 		end
 		if model then
+			npcModels[id] = model
+			if npc.interior then
+				task.spawn(watchHead, id, model)
+			end
 			attachMarker(id, model)
 		end
 	end)
@@ -946,10 +912,19 @@ DialogRemote.OnClientEvent:Connect(function(message)
 	elseif message.kind == "accepted" then
 		closeDialog(false)
 	elseif message.kind == "reward" then
-		closeDialog(false)
-		showReward(message)
-	elseif message.kind == "busy" and current then
-		typeText("One moment... (your save is busy, try again in a second)")
+		if dialogue and current and typeof(message.text) == "string" then
+			say({ message.text }, { "Thank you!" }, function()
+				closeDialog(false)
+				showReward(message)
+			end)
+		else
+			closeDialog(false)
+			showReward(message)
+		end
+	elseif message.kind == "busy" and current and dialogue then
+		say({ "One moment... (your save is busy, try again in a second)" }, { "Okay." }, function()
+			closeDialog(true)
+		end)
 	end
 end)
 
