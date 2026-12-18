@@ -94,8 +94,8 @@ QuestData.Npcs = {
 	Pyramid = {
 		id = "Pyramid",
 		interior = "PyramidInterior",
-		name = "Dr. Amira",
-		title = "Archaeologist",
+		name = "Old Mummy",
+		title = "Tomb Guardian",
 		reward = { cash = 1000, capsules = 3 },
 		accent = Color3.fromHex("FFD23C"),
 		quest = {
@@ -104,14 +104,14 @@ QuestData.Npcs = {
 		},
 		lines = {
 			offer = {
-				"Oh! A visitor! Careful, these tombs are thousands of years old.",
+				"Mmmh... a visitor! Don't be scared, I only look scary. I've guarded this tomb for 3000 years.",
 				"The pharaoh's 5 Golden Scarabs were stolen by the wind and buried in the desert sands.",
-				"Find them, and I'll share the expedition's reward with you.",
+				"These old bandages can't walk that far. Find them for me, and the tomb's treasure is yours to share.",
 			},
 			active = "The Golden Scarabs shine in the desert sun. Search the whole desert island!",
-			ready = "Incredible! All five scarabs! The pharaoh would be proud.",
-			reward = "What a discovery! Here is your share: Cash and Pet Capsules!",
-			done = "Thank you! Your name goes in my journal, right next to the pharaoh's.",
+			ready = "All five scarabs! Three thousand years, and nobody was ever this kind to an old mummy.",
+			reward = "As promised, a share of the pharaoh's treasure: Cash and Pet Capsules!",
+			done = "Thank you, friend! I'll carve your name on the wall, right next to the pharaoh's.",
 		},
 	},
 	-- Forest waterfall lake (2026-12-13). Dialogue, shop and reward: ServerScriptService.FishermanServer.

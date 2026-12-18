@@ -36,9 +36,9 @@ local LINES = {
 	ready = "You caught the Sand Wyrm?! Listen... the springs are bubbling again! I can drink at last!",
 	thanks = "Ahh, I feel alive again! As thanks, I've added my Timer and Desert Capsules to the Traveler's Shop.",
 	menu = "Back again, friend? Thanks to you, I've got water to spare. What can I do for you?",
-	-- The villain is Vera Dunecrest, NOT Dr. Amira (Amira is the friendly archaeologist in the Pyramid).
+	-- The villain is Vera Dunecrest, NOT the Old Mummy (the friendly mummy who guards the Pyramid tomb).
 	story = {
-		"The Desert Capsule... then you must hear about Vera Dunecrest. And no, not Dr. Amira! Amira studies the tombs and protects them.",
+		"The Desert Capsule... then you must hear about Vera Dunecrest. And no, not the old Mummy in the tomb! He guards it.",
 		"Vera is a treasure hunter from across the sea, with a golden shovel and a heart as dry as these dunes.",
 		"She broke into the Pyramid and is stealing its artifacts one by one: masks, scarabs, the pharaoh's old relics.",
 		"Every relic she drags out of the tomb makes the desert hotter. The last oases dry up, and the sand creeps further every day.",

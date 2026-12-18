@@ -672,7 +672,7 @@ local function attachMarker(id: string, model: Model)
 end
 
 ---------------------------------------------------------------- Head look (2026-12-18)
--- Interior R6 NPCs (Sir Gareth, Bram, Dr. Amira): local Neck.C0, smooth and clamped, towards the nearest
+-- Interior R6 NPCs (Sir Gareth, Bram, Old Mummy): local Neck.C0, smooth and clamped, towards the nearest
 -- player; while you talk to one, into your eyes (CinematicDialogue.eyes), never the camera.
 type HeadRig = { head: BasePart, torso: BasePart, neck: Motor6D, base: CFrame, yaw: number, pitch: number }
 local headRigs: { [string]: HeadRig } = {}

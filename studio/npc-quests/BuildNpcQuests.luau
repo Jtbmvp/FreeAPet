@@ -47,12 +47,13 @@ local function feetY(m)
 	end
 	return y
 end
-local function adopt(room, userName, title, accent, pos, lookAt)
+local function adopt(room, userName, title, accent, pos, lookAt, backup, srcName)
 	local m = room:FindFirstChild("QuestNpc")
 	if m and m:GetAttribute("NpcSource") == "UserModel" then
 		return m
 	end
-	local src = BACKUP and BACKUP:FindFirstChild(userName .. "_UserOriginalPlacement")
+	local bk = backup or BACKUP
+	local src = bk and bk:FindFirstChild(srcName or (userName .. "_UserOriginalPlacement"))
 	if not src then
 		warn(`[BuildNpcQuests] owner model {userName} not found; leaving {room.Name}.QuestNpc as is`)
 		return m
@@ -78,7 +79,10 @@ end
 
 adopt(I.CastleInterior, "Sir Gareth", "Ghost Knight", rgb(160, 240, 255), V(-83.5, -399.445, 3551), V(-121, 0, 3551))
 adopt(I.CabinInterior, "Bram", "Lumberjack", rgb(127, 228, 108), V(1320.25, -398.15, 3656.975), V(1313, 0, 3643.2))
-adopt(I.PyramidInterior, "Dr. Amira", "Archaeologist", rgb(255, 210, 60), V(1378, -396.872, 4397.2), V(1378, 0, 4414.6))
+-- Pyramid (2026-12-18): the owner's Mummy replaced Dr. Amira (same Golden Scarabs quest, id "Pyramid").
+-- Dr. Amira is kept in ServerStorage.NpcBackup_20261218.DrAmira_QuestNpc and is not rebuilt.
+adopt(I.PyramidInterior, "Old Mummy", "Tomb Guardian", rgb(255, 210, 60), V(1378, -396.872, 4397.2), V(1378, 0, 4414.6),
+	game:GetService("ServerStorage"):FindFirstChild("NpcBackup_20261218"), "Mummy_UserOriginalPlacement")
 
 
 -------------------------------------------------------------------- quest items
