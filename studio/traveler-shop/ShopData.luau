@@ -1,6 +1,6 @@
 --!strict
 -- ReplicatedStorage.TravelerShop.ShopData (2026-12-15): the ONE capsule shop shared by the story
--- NPCs (Fisherman, Thirsty Man, ...). Every NPC opens the same shop; its stock grows as the player
+-- NPCs (Fisherman, Thirsty Man, Ice Fisherman, ...). Every NPC opens the same shop; its stock grows as the player
 -- helps them. Counts go to data.capsuleStock[id] (Basic Pet Capsules stay in data.capsules).
 local D = {}
 
@@ -23,6 +23,10 @@ D.Items = {
 		hint = "Help the Thirsty Man in the Desert", unlock = { quest = "Thirsty" } },
 	{ id = "SandCapsule", name = "Desert Capsule", price = 400, blurb = "The only capsule that can catch Vera Dunecrest's pet.",
 		hint = "Ask the Thirsty Man about the Desert Capsule", unlock = { key = "thirstyMan", field = "desertTold" } },
+	{ id = "LastChanceCapsule", name = "Last Chance Capsule", price = 250, blurb = "For the final throw, when it really counts.",
+		hint = "Help the Ice Fisherman at the Frozen Lake", unlock = { quest = "IceFisher" } },
+	{ id = "FrostCapsule", name = "Frost Capsule", price = 400, blurb = "The only capsule that can catch Isolde Hailstrom's pet.",
+		hint = "Ask the Ice Fisherman about the Frost Capsule", unlock = { key = "iceFisherman", field = "frostTold" } },
 } :: { Item }
 
 D.ById = {} :: { [string]: Item }

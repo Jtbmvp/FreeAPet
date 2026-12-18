@@ -25,7 +25,10 @@ local INK2 = Html.INK2
 local Icons = Html.Icons
 local CANVAS = Vector2.new(1920, 1080)
 local CARD_W, CARD_H, GAP = 496, 300, 20
-local W, H = 1060, 120 + 22 + CARD_H * 2 + GAP + 64
+-- grid grows with the stock: 2 columns up to 4 items, then 3 (2026-12-18: 6 items with the Ice Fisherman)
+local COLS = if #D.Items > 4 then 3 else 2
+local ROWS = math.max(1, math.ceil(#D.Items / COLS))
+local W, H = 44 + COLS * CARD_W + (COLS - 1) * 24, 120 + 22 + CARD_H * ROWS + GAP * (ROWS - 1) + 64
 
 local function sound(id: string, volume: number): Sound
 	local s = Instance.new("Sound")
@@ -86,14 +89,14 @@ local body = panel.Body -- (W - 12) x (H - 120)
 type Card = { owned: TextLabel, buy: any, lock: Frame, model: Model?, base: CFrame?, center: Vector3? }
 local cards: { [string]: Card } = {}
 local capsules = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Capsules")
-local footY = 22 + CARD_H * 2 + GAP + 12
-local status = Html.label(body, { name = "Status", text = "", ts = 20, font = "Body", stroke = 4, x = 24, y = footY, w = 1000, h = 36, ax = "Right", z = 5 })
+local footY = 22 + CARD_H * ROWS + GAP * (ROWS - 1) + 12
+local status = Html.label(body, { name = "Status", text = "", ts = 20, font = "Body", stroke = 4, x = 24, y = footY, w = W - 60, h = 36, ax = "Right", z = 5 })
 local wallet = Html.label(body, { name = "Wallet", text = "", ts = 22, stroke = 5, x = 24, y = footY, w = 700, h = 36, ax = "Left", z = 5, rich = true })
 local buyFor: (string) -> () -- set below
 
 for i, item in D.Items do
-	local x = 24 + ((i - 1) % 2) * (CARD_W + 24)
-	local y = 22 + math.floor((i - 1) / 2) * (CARD_H + GAP)
+	local x = 24 + ((i - 1) % COLS) * (CARD_W + 24)
+	local y = 22 + math.floor((i - 1) / COLS) * (CARD_H + GAP)
 	local card = Html.box(body, { name = item.id, x = x, y = y, w = CARD_W, h = CARD_H, bg = "2E2F33", r = 12, b = 4, bc = INK2, z = 2 })
 	local clip = Html.make("Frame", card, { Name = "Clip", Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8), ClipsDescendants = true, ZIndex = 2 })
 	Html.studs(clip, 8).ImageTransparency = 0.7

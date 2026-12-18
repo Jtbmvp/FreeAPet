@@ -1,7 +1,7 @@
 # Quest pets (QuestTargetService), 2026-12-15
 
 Accepting a capture quest from an outdoor NPC spawns that quest's species for that player only:
-Fisherman -> Spirit Wolf (Forest lake), Thirsty Man -> Sand Wyrm (Desert).
+Fisherman -> Spirit Wolf (Forest lake), Thirsty Man -> Sand Wyrm (Desert), Ice Fisherman -> Saber Tooth (Ice Island).
 
 - Placed 30-55 studs from the NPC on walkable ground at about the same level (raycast + clear box).
 - Model attribute `QuestTarget = UserId`; lowest wild level, 50% HP, capture chance x3 (min 60%, max 95%).

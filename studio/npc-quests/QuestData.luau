@@ -40,7 +40,7 @@ export type Npc = {
 	},
 }
 
-QuestData.Order = { "Igloo", "Castle", "Cabin", "Pyramid", "Fisher", "Thirsty" }
+QuestData.Order = { "Igloo", "Castle", "Cabin", "Pyramid", "Fisher", "Thirsty", "IceFisher" }
 
 QuestData.Npcs = {
 	Igloo = {
@@ -165,6 +165,22 @@ QuestData.Npcs = {
 			label = "Sand Wyrm caught", icon = "🐛",
 		},
 		lines = { offer = {}, active = "", ready = "", reward = "", done = "" }, -- see ThirstyManServer
+	},
+	-- Ice Island frozen lake (2026-12-18). Dialogue, shop and reward: ServerScriptService.IceFishermanServer.
+	IceFisher = {
+		id = "IceFisher",
+		world = "FisherMan",
+		name = "Ice Fisherman",
+		title = "Frozen Angler",
+		reward = { cash = 0, capsules = 0 },
+		rewardText = "Last Chance + Frost Capsules",
+		rewardNote = "Added to the shop",
+		accent = Color3.fromHex("8ED8FF"),
+		quest = {
+			kind = "capture", species = "SaberTooth", goal = 1,
+			label = "Saber Tooth caught", icon = "🐯",
+		},
+		lines = { offer = {}, active = "", ready = "", reward = "", done = "" }, -- see IceFishermanServer
 	},
 } :: { [string]: Npc }
 function QuestData.DescribeReward(reward: { cash: number, capsules: number }): string
