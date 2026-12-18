@@ -198,8 +198,16 @@ do -- Igloo: Mr. Frost, snowman fisher (v3 2026-12-05: smooth ellipsoid snow, mo
 
 	m.Head.CanQuery = true
 	m.Parent = room
-	-- v4: ~20% bigger than v3. No nameplate (2026-12-13, owner request).
-	m:ScaleTo(0.57)
+	-- v5 (2026-12-18): ~15% bigger than v4 (0.57). No nameplate (2026-12-13, owner request).
+	m:ScaleTo(0.655)
+	-- Ground him: root (pivot) = mound centre = floor Y, so the bottom ball rests on the floor.
+	-- NpcQuestServer reads root.CFrame at start as the sway base, so this is the only place to set it.
+	local rp = RaycastParams.new()
+	rp.FilterType, rp.FilterDescendantsInstances = Enum.RaycastFilterType.Exclude, { m }
+	local hit = workspace:Raycast(base.Position + V(0, 6, 0), V(0, -30, 0), rp)
+	if hit then
+		m:PivotTo(m:GetPivot() + V(0, hit.Position.Y - m:GetPivot().Y, 0))
+	end
 end
 
 adopt(I.CastleInterior, "Sir Gareth", "Ghost Knight", rgb(160, 240, 255), V(-83.5, -399.445, 3551), V(-121, 0, 3551))
