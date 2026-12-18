@@ -27,6 +27,8 @@ D.Items = {
 		hint = "Help the Ice Fisherman at the Frozen Lake", unlock = { quest = "IceFisher" } },
 	{ id = "FrostCapsule", name = "Frost Capsule", price = 400, blurb = "The only capsule that can catch Isolde Hailstrom's pet.",
 		hint = "Ask the Ice Fisherman about the Frost Capsule", unlock = { key = "iceFisherman", field = "frostTold" } },
+	{ id = "RoyalCapsule", name = "Royal Capsule", price = 400, blurb = "The only capsule that can catch Lord Casimir Vane's pet.",
+		hint = "Ask the Old Man about the Royal Capsule", unlock = { key = "oldMan", field = "royalTold" } },
 } :: { Item }
 
 D.ById = {} :: { [string]: Item }

@@ -40,7 +40,7 @@ export type Npc = {
 	},
 }
 
-QuestData.Order = { "Igloo", "Castle", "Cabin", "Pyramid", "Fisher", "Thirsty", "IceFisher" }
+QuestData.Order = { "Igloo", "Castle", "Cabin", "Pyramid", "Fisher", "Thirsty", "IceFisher", "OldMan" }
 
 QuestData.Npcs = {
 	Igloo = {
@@ -181,6 +181,20 @@ QuestData.Npcs = {
 			label = "Saber Tooth caught", icon = "🐯",
 		},
 		lines = { offer = {}, active = "", ready = "", reward = "", done = "" }, -- see IceFishermanServer
+	},
+	-- Forgotten Kingdom village (2026-12-18). Dialogue, reward and Royal Capsule story: ServerScriptService.OldManServer.
+	OldMan = {
+		id = "OldMan",
+		world = "OldMan",
+		name = "Old Man",
+		title = "Royal Stable Master",
+		reward = { cash = 1500, capsules = 3 }, -- paid by OldManServer (same as OldManData.REWARD)
+		accent = Color3.fromHex("B49CFF"),
+		quest = {
+			kind = "capture", species = "PhantomSteed", goal = 1,
+			label = "Phantom Steed caught", icon = "🐴",
+		},
+		lines = { offer = {}, active = "", ready = "", reward = "", done = "" }, -- see OldManServer
 	},
 } :: { [string]: Npc }
 function QuestData.DescribeReward(reward: { cash: number, capsules: number }): string

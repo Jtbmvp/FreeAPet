@@ -16,6 +16,11 @@
 --   ("arrived", cf: CFrame)  the character was moved; cf = where it now stands
 --   ("cancel")       validation failed after "start" (died, battle...): fade back in
 -- The client never fires it, and gives up on its own after 4 s.
+--
+-- Locked doors (2026-12-18): a door with the attribute RequiresNpc = <key> only opens once the player
+-- talked to that biome's story NPC (player attribute NpcMet_<key>, server-set by ServerScriptService.NpcMet).
+-- Until then: a short toast ("Talk to the <RequiresNpcName> first"), no transition, no teleport.
+-- InteriorLockClient shows the prompt as "Locked" for that player.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -40,6 +45,28 @@ if not existing then
 	existing = r
 end
 local TransitionRemote = existing :: RemoteEvent
+local NpcMet = require(ServerScriptService:WaitForChild("NpcMet"))
+local NotifyService = require(ServerScriptService:WaitForChild("Server"):WaitForChild("Services"):WaitForChild("NotifyService"))
+local hinted: { [Player]: number } = {}
+
+-- Door still locked for this player? Sends the hint toast (at most every 2 s) and returns true.
+local function locked(player: Player, door: BasePart): boolean
+	local key = door:GetAttribute("RequiresNpc")
+	if type(key) ~= "string" or player:GetAttribute(NpcMet.Attr(key)) == true then
+		return false
+	end
+	local now = os.clock()
+	if now - (hinted[player] or -math.huge) > 2 then
+		hinted[player] = now
+		local name = door:GetAttribute("RequiresNpcName")
+		pcall(NotifyService.Send, player, {
+			text = `Locked! Talk to the {if type(name) == "string" then name else key} first.`,
+			kind = "info",
+			icon = "info",
+		})
+	end
+	return true
+end
 local LIFT = Vector3.new(0, 3, 0)
 local DISTANCE_SLACK = 6 -- server-side margin on top of the prompt's MaxActivationDistance
 local ROOM_RADIUS = 90 -- farther than this from the room's pivot = no longer inside
@@ -105,6 +132,9 @@ end
 local function teleport(player: Player, door: BasePart, prompt: ProximityPrompt)
 	local kind = door:GetAttribute("InteriorDoor")
 	if type(kind) ~= "string" or busy[player] then
+		return
+	end
+	if locked(player, door) then
 		return
 	end
 	local now = os.clock()
@@ -262,4 +292,5 @@ end)
 Players.PlayerRemoving:Connect(function(p)
 	last[p] = nil
 	busy[p] = nil
+	hinted[p] = nil
 end)

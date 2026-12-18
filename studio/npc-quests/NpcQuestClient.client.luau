@@ -399,6 +399,7 @@ local QUEST_LOOK = {
 	Fisher = { icon = "pets", tint = Color3.new(1, 1, 1), grad = { Color3.fromHex("6FD3FF"), Color3.fromHex("2F8FE0") }, item = "Spirit Wolf" },
 	Thirsty = { icon = "pets", tint = Color3.new(1, 1, 1), grad = { Color3.fromHex("FFC46A"), Color3.fromHex("E07A1E") }, item = "Sand Wyrm" },
 	IceFisher = { icon = "pets", tint = Color3.new(1, 1, 1), grad = { Color3.fromHex("8ED8FF"), Color3.fromHex("3E9BE0") }, item = "Saber Tooth" },
+	OldMan = { icon = "pets", tint = Color3.new(1, 1, 1), grad = { Color3.fromHex("B49CFF"), Color3.fromHex("6F4FD8") }, item = "Phantom Steed" },
 }
 local function lookOf(id: string)
 	return QUEST_LOOK[id] or { icon = "star", tint = C.White, grad = GRAD.Gold, item = "item" }

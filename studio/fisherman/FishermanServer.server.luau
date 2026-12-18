@@ -19,6 +19,7 @@ local PlayerData = require(Services.PlayerDataService)
 local PlayerState = require(Services.PlayerStateService)
 local NotifyService = require(Services.NotifyService)
 local Guard = require(Services.PlayerMutationGuard)
+local NpcMet = require(ServerScriptService:WaitForChild("NpcMet"))
 local TravelerShop = require(ServerScriptService:WaitForChild("TravelerShop")) -- shared shop (2026-12-15)
 local QuestTargets = require(ServerScriptService:WaitForChild("QuestTargetService")) -- quest pet spawn (2026-12-15)
 
@@ -131,6 +132,7 @@ local function open(player: Player)
 	if not data or player:GetAttribute("InBattle") or not near(player, D.TALK_DISTANCE) then
 		return
 	end
+	NpcMet.Mark(player, data, "Fisher") -- first talk unlocks this biome's interior door (NpcMet)
 	local stage = stageOf(data)
 	if stage == "offer" then
 		send(player, "offer", LINES.offer, { { "accept", "I'll capture it for you." }, { "later", "Not now." } })

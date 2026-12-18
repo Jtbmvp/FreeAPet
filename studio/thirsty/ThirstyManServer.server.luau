@@ -20,6 +20,7 @@ local Services = ServerScriptService:WaitForChild("Server"):WaitForChild("Servic
 local PlayerData = require(Services.PlayerDataService)
 local NotifyService = require(Services.NotifyService)
 local Guard = require(Services.PlayerMutationGuard)
+local NpcMet = require(ServerScriptService:WaitForChild("NpcMet"))
 
 local Remotes = Folder:WaitForChild("Remotes")
 local DialogRemote = Remotes:WaitForChild("Dialog") :: RemoteEvent -- server -> client
@@ -130,6 +131,7 @@ local function open(player: Player)
 	if not data or player:GetAttribute("InBattle") or not near(player, D.TALK_DISTANCE) then
 		return
 	end
+	NpcMet.Mark(player, data, "Thirsty") -- first talk unlocks this biome's interior door (NpcMet)
 	local stage = stageOf(data)
 	if stage == "offer" then
 		send(player, "offer", LINES.offer, { { "what", "What happened to you?" }, { "accept", "I'll help you." }, { "later", "Sorry, I have to go." } })
