@@ -10,7 +10,7 @@ cards say who unlocks them. Counts go to `data.capsuleStock[id]`.
 | Timer Capsule | $250 | Thirsty Man quest (Sand Wyrm) |
 | Desert Capsule (SandCapsule) | $400 | Thirsty Man's Vera Dunecrest story (`thirstyMan.desertTold`) |
 | Last Chance Capsule | $250 | Ice Fisherman quest (Saber Tooth) |
-| Frost Capsule | $400 | Ice Fisherman's Isolde Hailstrom story (`iceFisherman.frostTold`) |
+| Frost Capsule | $400 | Ice Fisherman's Mr. Frost story (`iceFisherman.frostTold`) |
 
 | Studio | File |
 |---|---|

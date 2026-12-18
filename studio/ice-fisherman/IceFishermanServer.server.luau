@@ -2,7 +2,7 @@
 -- ServerScriptService.IceFishermanServer (2026-12-18): the Ice Fisherman on the frozen lake (Ice Island).
 -- Talk -> quest "Catch the Saber Tooth" (data.npcQuests.IceFisher, counted by NpcQuestServer's
 -- capture hook) -> his bucket fills with fish + Last Chance Capsule in the shared Traveler's Shop.
--- The Isolde Hailstrom story gives one free Frost Capsule (once) and unlocks it in the shop.
+-- The Mr. Frost story gives one free Frost Capsule (once) and unlocks it in the shop.
 -- Server-authoritative: the client only picks one of the options the server offered.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -36,16 +36,16 @@ local LINES = {
 	ready = "You caught the Saber Tooth?! Listen... no more scratching under the ice. The fish are biting again!",
 	thanks = "Look at my bucket filling up! As thanks, I've added my Last Chance Capsule to the Traveler's Shop. And ask me about the Frost Capsule...",
 	menu = "Back again, friend? The fish are biting, thanks to you. What can I do for you?",
-	-- The villain is Isolde Hailstrom, NOT Mr. Frost (Mr. Frost is the friendly snowman in the Igloo).
+	-- The villain is Mr. Frost, the snowman in the Igloo (owner decision 2026-12-18; replaced Isolde Hailstrom).
 	story = {
-		"The Frost Capsule... then you must hear about Isolde Hailstrom. And no, not Mr. Frost! That old snowman in the igloo wouldn't hurt a snowflake.",
-		"Isolde was a countess from a warm kingdom far to the south. She came to the Ice Island for one winter... and never left.",
-		"She fell in love with the way ice keeps things perfect. Nothing melts, nothing grows old, nothing ever changes.",
-		"So she built a palace of black ice up in the peaks and started a collection. Not of paintings... of pets, frozen solid as ice statues.",
-		"Every pet she freezes leaves the island emptier. That Saber Tooth didn't come to my lake out of spite. It came down starving, running from her hunters.",
-		"And she never hunts alone. Her pet breathes a cold so deep it can freeze a waterfall in mid-air. Those who climbed up after her came back as statues... or not at all.",
-		"Stop Isolde, and the statues will thaw. The pets will come home, and this lake will be full of life again.",
-		"But her pet can't be caught with any ordinary capsule. Only a Frost Capsule, forged in the cold of this very lake, can hold it.",
+		"The Frost Capsule... then you must hear about Mr. Frost. Yes, the snowman in the igloo. Don't let that grin fool you.",
+		"He showed up one winter, smiling and waving his little twig arms. Everyone on the Ice Island thought he was the sweetest thing they'd ever seen.",
+		"But Mr. Frost loves the way ice keeps things perfect. Nothing melts, nothing grows old, nothing ever changes.",
+		"So he started a collection inside that igloo. Not of snowballs... of pets, frozen solid as ice statues. He says he's keeping them perfect forever.",
+		"Every pet he freezes leaves the island emptier. That Saber Tooth didn't come to my lake out of spite. It came down starving, running from him.",
+		"And he never hunts alone. His pet breathes a cold so deep it can freeze a waterfall in mid-air. Those who went into that igloo to stop him came back as statues... or not at all.",
+		"Stop Mr. Frost, and the statues will thaw. The pets will come home, and this lake will be full of life again.",
+		"But his pet can't be caught with any ordinary capsule. Only a Frost Capsule, forged in the cold of this very lake, can hold it.",
 	},
 	gift = "So here, take this Frost Capsule. It's yours, for saving my lake! When you need more, you'll find them in the shop.",
 	again = "You already have my gift. If you need more Frost Capsules, you'll find them in the shop. Keep warm out there, friend!",
@@ -116,7 +116,7 @@ local function sendMenu(player: Player, data: any, text: string)
 	local told = data[D.STATE_KEY].frostTold == true
 	send(player, "menu", text, {
 		{ "shop", "Show me the shop." },
-		{ "story", if told then "Tell me about Isolde Hailstrom again." else "Tell me about the Frost Capsule." },
+		{ "story", if told then "Tell me about Mr. Frost again." else "Tell me about the Frost Capsule." },
 		{ "bye", "Goodbye." },
 	})
 end

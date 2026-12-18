@@ -4,7 +4,7 @@ Um NPC em cada interior debaixo do mapa. Cada um dá uma missão curta e, quando
 
 | Interior | NPC | Missão | Prémio |
 |---|---|---|---|
-| Iglu (Ice) | Old Nuka, pescador do gelo | Apanhar 5 Frost Crystals na ilha do gelo | $750 + 2 Capsules |
+| Iglu (Ice) | Mr. Frost, boneco de neve VILÃO do bioma (desde 2026-12-18) | Sem missão (Frost Crystals removidos) | Nenhum |
 | Castelo (Forgotten Kingdom) | Sir Gareth, cavaleiro fantasma | Acender 4 Spirit Braziers no Kingdom | $750 + 2 Capsules |
 | Cabana (Forest) | Bram, lenhador | Apanhar 2 pets selvagens da Floresta | $1000 + 3 Capsules |
 | Pirâmide (Desert) | Dr. Amira, arqueóloga | Encontrar 5 Golden Scarabs no deserto | $1000 + 3 Capsules |
@@ -24,3 +24,15 @@ Um NPC em cada interior debaixo do mapa. Cada um dá uma missão curta e, quando
 
 ## Pendente / notas
 - A missão da cabana precisa de capturas a sério. Não foi testada de ponta a ponta no QA rápido.
+
+## Mr. Frost, vilão do bioma da neve (2026-12-18)
+- Decisão do dono: o Mr. Frost é quem congela os pets (substitui a Isolde Hailstrom). Sem missão, sem prémio, sem boss fight.
+- `BuildMrFrost.luau` (correr no Edit): o boneco vilão (`IglooInterior.QuestNpc`, escala 0.655, pivot = chão por raycast),
+  as estátuas `IglooInterior.FrozenStatues` (Tusklet, SnowHorn, FrostClaw de `ServerStorage.PetsV3.Models` em blocos de gelo),
+  a lareira e as luzes azuis (cores originais em atributos `Warm*`) e apaga `NpcQuestItems.FrostCrystal`.
+- `MrFrostServer.server.luau` → ServerScriptService: prompt "Talk" + idle (balanço lento a partir do chão, respiração que só
+  desce, inclinação da cabeça de vez em quando via `HeadRoot`).
+- `MrFrostClient.client.luau` → StarterPlayerScripts: cena ameaçadora de 6 falas no CinematicDialogue (só cliente, nada gravado).
+- A luz fria/escura do covil está em `../interiors/InteriorMood.client.luau` (perfil `LAIR` para `Igloo`).
+- Perfis antigos: `data.npcQuests.Igloo` fica no save mas já não é lido nem mostrado (`QuestData.Order` sem "Igloo").
+- Backups: `ServerStorage.NpcBackup_20261205.MrFrost_Friendly_20261218` e `.FrostCrystal_20261218`.

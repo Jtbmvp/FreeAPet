@@ -13,7 +13,7 @@ Flow (server-authoritative, saved in the profile):
 2. NpcQuestServer's capture hook counts only `SaberTooth` (Ice Legendary, spawnWeight 1).
 3. Return: claim -> his bucket fills with fish (player attribute `IceFisherHelped`, client-side) and the
    Last Chance Capsule ($250) unlocks in the shared Traveler's Shop. Menu: shop / Frost Capsule story / goodbye.
-4. Story of Isolde Hailstrom (8 pages, NOT Mr. Frost): the first time only he gives 1 free `FrostCapsule` and sets
+4. Story of Mr. Frost, the igloo snowman villain (8 pages; replaced Isolde Hailstrom 2026-12-18): the first time only he gives 1 free `FrostCapsule` and sets
    `data.iceFisherman.frostTold = true` (unlocks the Frost Capsule, $400, in the shop). Repeatable. No boss fight.
 
 | Studio | File |

@@ -40,32 +40,11 @@ export type Npc = {
 	},
 }
 
-QuestData.Order = { "Igloo", "Castle", "Cabin", "Pyramid", "Fisher", "Thirsty", "IceFisher", "OldMan" }
+-- 2026-12-18: no "Igloo" quest any more. Mr. Frost (igloo) is the snow biome villain (MrFrostServer/MrFrostClient):
+-- no quest, no reward. Old saves keep data.npcQuests.Igloo untouched; it is simply never read or shown.
+QuestData.Order = { "Castle", "Cabin", "Pyramid", "Fisher", "Thirsty", "IceFisher", "OldMan" }
 
 QuestData.Npcs = {
-	Igloo = {
-		id = "Igloo",
-		interior = "IglooInterior",
-		name = "Mr. Frost",
-		title = "Snowman Fisher",
-		reward = { cash = 750, capsules = 2 },
-		accent = Color3.fromHex("7FD0FF"),
-		quest = {
-			kind = "collect", itemSet = "FrostCrystal", goal = 5,
-			label = "Frost Crystals", icon = "❄️", verb = "Pick up",
-		},
-		lines = {
-			offer = {
-				"Well hello there! Don't mind me, I'm just keeping my distance from the fire.",
-				"A snowstorm blew my 5 Frost Crystals all over the ice island. They keep me frosty - without them I'll melt into a puddle!",
-				"Bring them back and I'll share my savings with you: Cash and some Pet Capsules!",
-			},
-			active = "The Frost Crystals glow blue in the snow. Look all around the ice island!",
-			ready = "You found all five! I feel colder already... wonderful! A promise is a promise...",
-			reward = "Here, take this Cash and these Pet Capsules. Go catch yourself a new friend!",
-			done = "Thank you, friend! I'm frosty and fresh, and the fish are biting.",
-		},
-	},
 	Castle = {
 		id = "Castle",
 		interior = "CastleInterior",

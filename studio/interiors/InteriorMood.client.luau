@@ -28,8 +28,23 @@ local INDOOR: { [string]: Goals } = {
 	Bloom = { Intensity = 0.3, Size = 18, Threshold = 1.8 },
 	SunRays = { Intensity = 0 },
 }
--- Only these rooms get the override (the igloo, cabin and pyramid already read fine).
-local ROOMS = { Castle = INDOOR }
+-- 2026-12-18: the igloo is Mr. Frost's lair (snow biome villain): cold, blue and darker.
+local LAIR: { [string]: Goals } = {
+	Lighting = {
+		Brightness = 0.6,
+		Ambient = hex("#3E4A66"),
+		OutdoorAmbient = hex("#46526E"),
+		ExposureCompensation = -0.45,
+		EnvironmentDiffuseScale = 0.2,
+		EnvironmentSpecularScale = 0.3,
+	},
+	Atmosphere = { Density = 0.25, Haze = 0, Glare = 0, Color = hex("#2C3A55"), Decay = hex("#1E2638") },
+	ColorCorrection = { TintColor = hex("#CFE4FF"), Saturation = -0.15, Contrast = 0.15, Brightness = -0.05 },
+	Bloom = { Intensity = 0.5, Size = 20, Threshold = 1.4 },
+	SunRays = { Intensity = 0 },
+}
+-- Only these rooms get an override (the cabin and pyramid already read fine).
+local ROOMS = { Castle = INDOOR, Igloo = LAIR }
 
 local targets: { [string]: Instance? } = {
 	Lighting = Lighting,

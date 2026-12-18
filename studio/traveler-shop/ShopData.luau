@@ -25,7 +25,7 @@ D.Items = {
 		hint = "Ask the Thirsty Man about the Desert Capsule", unlock = { key = "thirstyMan", field = "desertTold" } },
 	{ id = "LastChanceCapsule", name = "Last Chance Capsule", price = 250, blurb = "For the final throw, when it really counts.",
 		hint = "Help the Ice Fisherman at the Frozen Lake", unlock = { quest = "IceFisher" } },
-	{ id = "FrostCapsule", name = "Frost Capsule", price = 400, blurb = "The only capsule that can catch Isolde Hailstrom's pet.",
+	{ id = "FrostCapsule", name = "Frost Capsule", price = 400, blurb = "The only capsule that can catch Mr. Frost's pet.",
 		hint = "Ask the Ice Fisherman about the Frost Capsule", unlock = { key = "iceFisherman", field = "frostTold" } },
 	{ id = "RoyalCapsule", name = "Royal Capsule", price = 400, blurb = "The only capsule that can catch Lord Casimir Vane's pet.",
 		hint = "Ask the Old Man about the Royal Capsule", unlock = { key = "oldMan", field = "royalTold" } },
