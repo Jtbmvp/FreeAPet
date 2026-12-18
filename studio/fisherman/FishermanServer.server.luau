@@ -36,15 +36,15 @@ local LINES = {
 	ready = "You caught the Spirit Wolf?! My fish are safe at last! Thank you, friend.",
 	thanks = "As thanks, my shop is open to you. Come by whenever you like!",
 	menu = "Back again, friend? What can I do for you?",
-	-- The villain is Grimsaw, NOT Bram (Bram is the friendly lumberjack in the cabin).
+	-- (2026-12-18) The villain is Bram, the lumberjack in the cabin (ReplicatedStorage.Villains.VillainData.Cabin).
 	story = {
-		"Ah... then you need to hear about Grimsaw. Not Bram from the cabin, mind you. Bram looks after these woods.",
-		"Grimsaw is a lumberjack who came from beyond the hills, with an iron saw and a heart as cold as it.",
-		"He's cutting down the whole forest, tree after tree. Where he passes, nothing grows back.",
+		"Ah... then you need to hear about Bram, the lumberjack in the cabin up the hill.",
+		"He used to be the forest keeper. Planted a sapling for every tree he cut. We all trusted him.",
+		"Then gold got into his head. Now he's cutting down the whole forest, tree after tree. Where his axe passes, nothing grows back.",
 		"The streams run dry, the critters flee their homes... even my fish are too scared to bite!",
 		"And he never works alone. His pet follows him everywhere and guards the great log walls he builds.",
 		"Those walls block the old paths out of the Forest. That's why nobody can reach the rest of the world anymore.",
-		"Defeat Grimsaw, and the paths will open again. You'll be able to explore so much more of the world!",
+		"Stop Bram, and the paths will open again. You'll be able to explore so much more of the world!",
 		"But his pet can't be caught with any ordinary capsule. Only a Nature Capsule, made from the heart of the forest, can capture it.",
 	},
 	gift = "So here, take this Nature Capsule. It's on the house! When you need more, you'll find them in my shop.",
@@ -117,7 +117,7 @@ local function sendMenu(player: Player, data: any, text: string)
 	local told = data[D.STATE_KEY].natureTold == true
 	send(player, "menu", text, {
 		{ "shop", "Show me your shop." },
-		{ "story", if told then "Tell me about Grimsaw again." else "Tell me about the Nature Capsule." },
+		{ "story", if told then "Tell me about Bram again." else "Tell me about the Nature Capsule." },
 		{ "bye", "Goodbye." },
 	})
 end

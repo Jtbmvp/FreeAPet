@@ -3,7 +3,7 @@
 -- First talk marks him as met (unlocks the Castle door, ServerScriptService.NpcMet).
 -- Talk -> quest "Catch the Phantom Steed" (data.npcQuests.OldMan, counted by NpcQuestServer's
 -- capture hook) -> he can sleep at last + Cash and Pet Capsules (every other capsule is already in the shop).
--- The Lord Casimir Vane story gives one free Royal Capsule (once) and unlocks it in the Traveler's Shop.
+-- The Sir Gareth story gives one free Royal Capsule (once) and unlocks it in the Traveler's Shop.
 -- Server-authoritative: the client only picks one of the options the server offered.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38,16 +38,16 @@ local LINES = {
 	ready = "You caught the Phantom Steed?! Hah! Tonight I'll sleep like a baby... a very old, very wrinkly baby.",
 	thanks = "Here, some coins and Pet Capsules from my old savings. Don't spend it all on sweets! And ask me about the Royal Capsule sometime...",
 	menu = "Oh, it's you again. The village is quiet now, thanks to you. What do you want?",
-	-- The villain is Lord Casimir Vane. Sir Gareth is the friendly ghost knight in the castle.
+	-- (2026-12-18) The villain is Sir Gareth, the ghost knight in the castle (ReplicatedStorage.Villains.VillainData.Castle).
 	story = {
-		"The Royal Capsule? Hmph. Then you'd better hear about Lord Casimir Vane. Lean on the wall, this takes a while.",
-		"Casimir was the king's royal advisor. Clever man. Smiled a lot. Never trust a man who smiles that much at breakfast.",
-		"He wanted the crown for himself. But nobody would bow to him... so he made everyone forget the king instead.",
-		"One night he cast a Spell of Forgetting over the whole land. By morning, nobody remembered the king's name. That's why they call it the Forgotten Kingdom.",
-		"Even poor Sir Gareth up in the castle can't remember who he swore to protect. That kind old ghost still guards an empty throne.",
-		"And Casimir's pet... it feeds on memories. Every time it passes, the village forgets a little more. Why do you think I lean on this wall all day? So I don't forget where I live!",
+		"The Royal Capsule? Hmph. Then you'd better hear about Sir Gareth, the ghost knight up in the castle. Lean on the wall, this takes a while.",
+		"Gareth was the king's own knight. Swore to guard his throne with his life. Then he decided he'd rather sit on it.",
+		"Nobody would bow to a traitor... so with his dying breath he cursed the crown, and made everyone forget the king instead.",
+		"By morning, nobody remembered the king's name. Not his face, not his voice. That's why they call it the Forgotten Kingdom.",
+		"Now Gareth haunts the castle and guards an empty throne, all for himself. His curse grows stronger every night.",
+		"And his pet... it feeds on memories. Every time it passes, the village forgets a little more. Why do you think I lean on this wall all day? So I don't forget where I live!",
 		"But I remember the king. I was his stable master for forty years. That Phantom Steed you caught? It was his horse, still galloping through the streets, looking for him.",
-		"Casimir's pet can't be held by any ordinary capsule. Only a Royal Capsule, forged from the gold of the old crown, is strong enough to keep it.",
+		"Gareth's pet can't be held by any ordinary capsule. Only a Royal Capsule, forged from the gold of the old crown, is strong enough to keep it.",
 	},
 	gift = "So here. The last Royal Capsule, hidden under my mattress all these years. Don't tell anyone! When you need more, you'll find them in the shop.",
 	again = "You already have my gift. If you need more Royal Capsules, you'll find them in the shop. Now let an old man rest.",
@@ -118,7 +118,7 @@ local function sendMenu(player: Player, data: any, text: string)
 	local told = data[D.STATE_KEY].royalTold == true
 	send(player, "menu", text, {
 		{ "shop", "Show me the shop." },
-		{ "story", if told then "Tell me about Lord Casimir Vane again." else "Tell me about the Royal Capsule." },
+		{ "story", if told then "Tell me about Sir Gareth again." else "Tell me about the Royal Capsule." },
 		{ "bye", "Goodbye." },
 	})
 end

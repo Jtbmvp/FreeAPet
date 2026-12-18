@@ -1,8 +1,8 @@
 --!nonstrict
 -- ServerScriptService.ThirstyManServer (2026-12-15): the Thirsty Man in the Desert.
 -- Talk -> quest "Capture the Sand Wyrm" (data.npcQuests.Thirsty, counted by NpcQuestServer's
--- capture hook) -> he drinks again + Timer Capsule in the shared Traveler's Shop. The Vera
--- Dunecrest story gives one free Desert Capsule (once) and unlocks it in the shop.
+-- capture hook) -> he drinks again + Timer Capsule in the shared Traveler's Shop. The Old
+-- Mummy story gives one free Desert Capsule (once) and unlocks it in the shop.
 -- Server-authoritative: the client only picks one of the options the server offered.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -36,16 +36,16 @@ local LINES = {
 	ready = "You caught the Sand Wyrm?! Listen... the springs are bubbling again! I can drink at last!",
 	thanks = "Ahh, I feel alive again! As thanks, I've added my Timer and Desert Capsules to the Traveler's Shop.",
 	menu = "Back again, friend? Thanks to you, I've got water to spare. What can I do for you?",
-	-- The villain is Vera Dunecrest, NOT the Old Mummy (the friendly mummy who guards the Pyramid tomb).
+	-- (2026-12-18) The villain is the Old Mummy in the Pyramid (ReplicatedStorage.Villains.VillainData.Pyramid).
 	story = {
-		"The Desert Capsule... then you must hear about Vera Dunecrest. And no, not the old Mummy in the tomb! He guards it.",
-		"Vera is a treasure hunter from across the sea, with a golden shovel and a heart as dry as these dunes.",
-		"She broke into the Pyramid and is stealing its artifacts one by one: masks, scarabs, the pharaoh's old relics.",
-		"Every relic she drags out of the tomb makes the desert hotter. The last oases dry up, and the sand creeps further every day.",
-		"That's why the Sand Wyrm got so thirsty. The desert is dying, and Vera doesn't care, as long as she gets rich.",
-		"And she never works alone. Her pet guards the tomb's deepest chambers. Nobody who went in after her came back.",
-		"Stop Vera, and the artifacts can go home. The desert will heal, and the Pyramid will keep its secrets safe.",
-		"But her pet can't be caught with any ordinary capsule. Only a Desert Capsule, made from the sands of this desert, can capture it.",
+		"The Desert Capsule... then you must hear about the Old Mummy, deep inside the Pyramid.",
+		"Three thousand years it has guarded that tomb. Three thousand years of sand... and a thirst that never ends.",
+		"It drinks the desert dry. Every spring, every oasis, sucked down through the roots of the dunes, just to keep its old bones from crumbling.",
+		"It even cursed the Sand Wyrm with its own endless thirst. That's why the poor beast drank our oasis dry.",
+		"Every day the desert gets hotter and the sand creeps further. The Mummy wants the whole world to become one great tomb.",
+		"And it never works alone. Its pet sleeps in the sarcophagus behind it. Nobody who went in to wake it ever came back.",
+		"Stop the Old Mummy, and the curse will break. The springs will run again, and the desert will bloom.",
+		"But its pet can't be caught with any ordinary capsule. Only a Desert Capsule, made from the sands of this desert, can capture it.",
 	},
 	gift = "So here, take this Desert Capsule. It's yours, for saving my life! When you need more, you'll find them in the shop.",
 	again = "You already have my gift. If you need more Desert Capsules, you'll find them in the shop. Stay hydrated, friend!",
@@ -116,7 +116,7 @@ local function sendMenu(player: Player, data: any, text: string)
 	local told = data[D.STATE_KEY].desertTold == true
 	send(player, "menu", text, {
 		{ "shop", "Show me the shop." },
-		{ "story", if told then "Tell me about Vera Dunecrest again." else "Tell me about the Desert Capsule." },
+		{ "story", if told then "Tell me about the Old Mummy again." else "Tell me about the Desert Capsule." },
 		{ "bye", "Goodbye." },
 	})
 end

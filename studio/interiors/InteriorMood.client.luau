@@ -43,8 +43,28 @@ local LAIR: { [string]: Goals } = {
 	Bloom = { Intensity = 0.5, Size = 20, Threshold = 1.4 },
 	SunRays = { Intensity = 0 },
 }
--- Only these rooms get an override (the cabin and pyramid already read fine).
-local ROOMS = { Castle = INDOOR, Igloo = LAIR }
+-- 2026-12-18: every interior is now a villain's lair (ReplicatedStorage.Villains): darker, each with its own tint.
+local function lair(ambient: string, outdoor: string, atmo: string, decay: string, tint: string, bloom: number): { [string]: Goals }
+	return {
+		Lighting = {
+			Brightness = 0.55,
+			Ambient = hex(ambient),
+			OutdoorAmbient = hex(outdoor),
+			ExposureCompensation = -0.5,
+			EnvironmentDiffuseScale = 0.2,
+			EnvironmentSpecularScale = 0.25,
+		},
+		Atmosphere = { Density = 0.28, Haze = 0, Glare = 0, Color = hex(atmo), Decay = hex(decay) },
+		ColorCorrection = { TintColor = hex(tint), Saturation = -0.12, Contrast = 0.18, Brightness = -0.06 },
+		Bloom = { Intensity = bloom, Size = 20, Threshold = 1.4 },
+		SunRays = { Intensity = 0 },
+	}
+end
+local CABIN_LAIR = lair("#3E3528", "#463C2E", "#2E2A1E", "#1E1A12", "#FFE2C2", 0.35) -- Bram: smoky, ember-lit
+local PYRAMID_LAIR = lair("#3E3A2A", "#463F2C", "#2E2C18", "#1C1C10", "#E8FFD0", 0.5) -- Old Mummy: cursed green
+local CASTLE_LAIR = lair("#363650", "#3C3C5A", "#24243C", "#18182A", "#D8DCFF", 0.5) -- Sir Gareth: cold, spectral
+local _ = INDOOR -- kept for reference (the old warm castle look)
+local ROOMS = { Castle = CASTLE_LAIR, Igloo = LAIR, Cabin = CABIN_LAIR, Pyramid = PYRAMID_LAIR }
 
 local targets: { [string]: Instance? } = {
 	Lighting = Lighting,

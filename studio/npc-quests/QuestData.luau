@@ -40,80 +40,14 @@ export type Npc = {
 	},
 }
 
--- 2026-12-18: no "Igloo" quest any more. Mr. Frost (igloo) is the snow biome villain (MrFrostServer/MrFrostClient):
+-- 2026-12-18: no interior quests any more (Igloo, then Castle, Cabin and Pyramid the same day). The four interior NPCs
+-- (Mr. Frost, Sir Gareth, Bram, Old Mummy) are the biome villains: ReplicatedStorage.Villains, VillainServer/Client.
+-- Old saves keep data.npcQuests.<Igloo|Castle|Cabin|Pyramid> untouched; they are simply never read or shown.
+-- (Earlier note:) no "Igloo" quest any more. Mr. Frost (igloo) is the snow biome villain (MrFrostServer/MrFrostClient):
 -- no quest, no reward. Old saves keep data.npcQuests.Igloo untouched; it is simply never read or shown.
-QuestData.Order = { "Castle", "Cabin", "Pyramid", "Fisher", "Thirsty", "IceFisher", "OldMan" }
+QuestData.Order = { "Fisher", "Thirsty", "IceFisher", "OldMan" }
 
 QuestData.Npcs = {
-	Castle = {
-		id = "Castle",
-		interior = "CastleInterior",
-		name = "Sir Gareth",
-		title = "Ghost Knight",
-		reward = { cash = 750, capsules = 2 },
-		accent = Color3.fromHex("A0F0FF"),
-		quest = {
-			kind = "collect", itemSet = "SpiritFlame", goal = 4,
-			label = "Spirit Flames lit", icon = "🔥", verb = "Light",
-		},
-		lines = {
-			offer = {
-				"Halt, traveller! Fear not... I am but a humble ghost of this Forgotten Kingdom.",
-				"Long ago four Spirit Flames guarded these lands. They went dark, and the kingdom was forgotten.",
-				"Light the 4 old braziers across the Kingdom, and the royal treasury shall reward you.",
-			},
-			active = "The four braziers stand in the open fields of the Kingdom. Light them all!",
-			ready = "I can feel it... all four flames burn again! You are brave indeed.",
-			reward = "Gold from the royal treasury and Pet Capsules, as promised. Spend them wisely!",
-			done = "The kingdom remembers you, hero. You are always welcome in my halls.",
-		},
-	},
-	Cabin = {
-		id = "Cabin",
-		interior = "CabinInterior",
-		name = "Bram",
-		title = "Lumberjack",
-		reward = { cash = 1000, capsules = 3 },
-		accent = Color3.fromHex("7FE46C"),
-		quest = {
-			kind = "capture", biome = "Forest", goal = 2,
-			label = "Forest pets caught", icon = "🌲",
-		},
-		lines = {
-			offer = {
-				"Ho there! Mind the sawdust. Name's Bram, I look after this forest.",
-				"The woods are getting crowded and the little critters need good homes.",
-				"Catch 2 wild pets in the Forest and I'll pay you well for the help.",
-			},
-			active = "Wild pets roam the Forest. Go catch 2 of them and come back!",
-			ready = "Two more critters with a good home! You've got a big heart.",
-			reward = "Here's your pay, plus some Pet Capsules for your next catch!",
-			done = "Thanks, partner! The forest is a happier place because of you.",
-		},
-	},
-	Pyramid = {
-		id = "Pyramid",
-		interior = "PyramidInterior",
-		name = "Old Mummy",
-		title = "Tomb Guardian",
-		reward = { cash = 1000, capsules = 3 },
-		accent = Color3.fromHex("FFD23C"),
-		quest = {
-			kind = "collect", itemSet = "GoldenScarab", goal = 5,
-			label = "Golden Scarabs", icon = "🪲", verb = "Pick up",
-		},
-		lines = {
-			offer = {
-				"Mmmh... a visitor! Don't be scared, I only look scary. I've guarded this tomb for 3000 years.",
-				"The pharaoh's 5 Golden Scarabs were stolen by the wind and buried in the desert sands.",
-				"These old bandages can't walk that far. Find them for me, and the tomb's treasure is yours to share.",
-			},
-			active = "The Golden Scarabs shine in the desert sun. Search the whole desert island!",
-			ready = "All five scarabs! Three thousand years, and nobody was ever this kind to an old mummy.",
-			reward = "As promised, a share of the pharaoh's treasure: Cash and Pet Capsules!",
-			done = "Thank you, friend! I'll carve your name on the wall, right next to the pharaoh's.",
-		},
-	},
 	-- Forest waterfall lake (2026-12-13). Dialogue, shop and reward: ServerScriptService.FishermanServer.
 	Fisher = {
 		id = "Fisher",
