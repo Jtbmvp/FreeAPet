@@ -22,7 +22,7 @@ local TRACKS = {
 	lobby = { id = 70622209519675, volume = 0.45 }, -- Frosty The Snowman (user pick, 2026-12-05)
 	forest = { id = 9043255712, volume = 0.5 }, -- Growing Sunshine (APM, 147 s): uplifting nature orchestral (Awakening Forest was near-silent)
 	desert = { id = 138183693923881, volume = 0.4 }, -- Mystic Sunset in the Arabian Desert
-	ice = { id = 131112842179785, volume = 0.42 }, -- The Winter Adventure (DistroKid, 185 s): replaces Snowlight Promise (65 s loop, user hated it, 2026-12-19)
+	ice = { id = 9042151938, volume = 0.38 }, -- Peaceful Grace (b) (KPM, 180 s): calm warm strings; the user hated Snowlight Promise and The Winter Adventure (2026-12-19)
 	kingdom = { id = 122110178752633, volume = 0.45 }, -- Whispers of Avalon: eerie medieval
 	castle = { id = 114382294617189, volume = 0.4 }, -- Castle Library: castle interior
 	battle = { id = 108206225232861, volume = 0.5 }, -- Kickback (122 s): energetic, wild battles and 1v1
