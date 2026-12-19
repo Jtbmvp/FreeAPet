@@ -75,23 +75,32 @@ do
 	local axe = Instance.new("Model")
 	axe.Name = "BramAxe"
 	axe.Parent = npc
+	-- v2 (2026-12-19): axe standing head-down on the floor in front of him, the handle's top between his two fists
+	-- (REST.Cabin); welded to the Right Arm so the slow lift-and-drop carries it. Floor = 3 studs under the torso.
 	local arm = armInTorso(npc, Idle.REST.Cabin.rs)
-	local grip = arm * Vector3.new(0, -0.85, 0) -- hand, torso space
-	local shoulderTop = Vector3.new(1.5, 0.78, 0.05)
-	local dir = (shoulderTop - grip).Unit
-	-- handle long axis Y (head at +Y), blade sticks out to his right (+X)
-	local handleCF = CFrame.fromMatrix(grip + dir * 1.4, (Vector3.xAxis - dir * dir.X).Unit, dir)
-	local handle = prop(axe, { Name = "Handle", Size = Vector3.new(0.26, 3.4, 0.26), Material = Enum.Material.Wood, Color = Color3.fromRGB(110, 72, 40) })
+	local ls = npc.Torso["Left Shoulder"]
+	local armL = Idle.c0(ls.C0, Idle.REST.Cabin.ls) * ls.C1:Inverse()
+	local mid = ((arm * Vector3.new(0, -0.9, 0)) + (armL * Vector3.new(0, -0.9, 0))) / 2
+	local top = mid + Vector3.new(0, 0.3, 0) -- pommel just above the fists
+	local len = top.Y + 3 -- down to the floor
+	local handleCF = CFrame.new(top - Vector3.new(0, len / 2, 0)) -- vertical, blade to his right (+X)
+	local handle = prop(axe, { Name = "Handle", Size = Vector3.new(0.26, len, 0.26), Material = Enum.Material.Wood, Color = Color3.fromRGB(110, 72, 40) })
 	weld("AxeWeld", npc["Right Arm"], handle, arm:Inverse() * handleCF)
 	local function piece(name, size, mat, color, cf)
 		local p = prop(axe, { Name = name, Size = size, Material = mat, Color = color })
 		weld("AxeWeld", handle, p, cf)
+		return p
 	end
-	piece("Wrap", Vector3.new(0.32, 0.6, 0.32), Enum.Material.Fabric, Color3.fromRGB(60, 40, 30), CFrame.new(0, -1.25, 0))
-	piece("Head", Vector3.new(1.2, 0.8, 0.16), Enum.Material.Metal, Color3.fromRGB(70, 70, 76), CFrame.new(0.5, 1.35, 0))
-	piece("Edge", Vector3.new(0.14, 0.86, 0.18), Enum.Material.Metal, Color3.fromRGB(175, 55, 45), CFrame.new(1.12, 1.35, 0))
-	piece("Back", Vector3.new(0.34, 0.42, 0.2), Enum.Material.Metal, Color3.fromRGB(55, 55, 60), CFrame.new(-0.27, 1.35, 0))
-	table.insert(out, "Bram axe ok")
+	local headY = -len / 2 + 0.4 -- the head's bottom face sits on the floor
+	piece("Pommel", Vector3.new(0.36, 0.22, 0.36), Enum.Material.Wood, Color3.fromRGB(80, 50, 30), CFrame.new(0, len / 2 - 0.05, 0))
+	piece("Wrap", Vector3.new(0.32, 0.7, 0.32), Enum.Material.Fabric, Color3.fromRGB(60, 40, 30), CFrame.new(0, len / 2 - 0.55, 0))
+	local head = piece("Head", Vector3.new(1.2, 0.8, 0.18), Enum.Material.Metal, Color3.fromRGB(70, 70, 76), CFrame.new(0.5, headY, 0))
+	piece("Edge", Vector3.new(0.14, 0.86, 0.2), Enum.Material.Metal, Color3.fromRGB(175, 55, 45), CFrame.new(1.12, headY, 0))
+	piece("Back", Vector3.new(0.34, 0.42, 0.22), Enum.Material.Metal, Color3.fromRGB(55, 55, 60), CFrame.new(-0.27, headY, 0))
+	local thud = dustEmitter(head, Vector3.new(-0.2, -0.4, 0), Color3.fromRGB(150, 120, 90)) -- thud dust on the floor
+	thud.SpreadAngle = Vector2.new(80, 10)
+	thud.EmissionDirection = Enum.NormalId.Top
+	table.insert(out, "Bram axe v2 ok, handle " .. string.format("%.2f", len))
 end
 
 -- Old Mummy ----------------------------------------------------------------------------------------------------

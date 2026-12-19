@@ -1,7 +1,7 @@
 --!nonstrict
 -- ReplicatedStorage.Villains.VillainIdle (2026-12-18): procedural idles of the R6 villains, run on every client by
 -- VillainClient (smooth, no network, no animation assets):
---   Bram (Cabin)       axe resting on his shoulder, heavy breathing, taps the axe / brandishes and slams it / cracks his neck
+--   Bram (Cabin)        both fists on his axe (head on the floor), slow breath, head turns, slow lift-and-thud
 --   Old Mummy (Pyramid) arms outstretched, slow sway, fluttering bandages, head tilts and lurches that shake off dust
 --   Sir Gareth (Castle) floats and bobs, sword held point-down in front, slowly raises it at you, ghostly flicker
 -- Only local writes: Motor6D.C0, the bandage welds and LocalTransparencyModifier. The neck gets an idle offset that
@@ -12,7 +12,7 @@ local rad, sin, pi = math.rad, math.sin, math.pi
 local rng = Random.new()
 
 M.REST = {
-	Cabin = { rs = Vector3.new(55, 0, 6), ls = Vector3.new(8, 0, -6) },
+	Cabin = { rs = Vector3.new(45, 0, -40), ls = Vector3.new(45, 0, 40) }, -- both fists on the axe handle in front
 	Pyramid = { rs = Vector3.new(84, 0, 6), ls = Vector3.new(84, 0, -6) },
 	Castle = { rs = Vector3.new(68, 0, -14), ls = Vector3.new(68, 0, 14) },
 }
@@ -44,7 +44,7 @@ local function env(p: number, a: number, b: number, c: number, d: number): numbe
 end
 
 local GESTURES = {
-	Cabin = { gap = { 4, 8 }, list = { { "tap", 5, 1.9 }, { "swing", 3, 3.2 }, { "crack", 2, 2.6 } } },
+	Cabin = { gap = { 4, 8 }, list = { { "lift", 5, 2.8 }, { "look", 4, 3.8 } } },
 	Pyramid = { gap = { 4, 8 }, list = { { "tilt", 5, 3.2 }, { "lurch", 3, 2.4 } } },
 	Castle = { gap = { 6, 11 }, list = { { "raise", 6, 6.6 }, { "turn", 3, 4 } } },
 }
@@ -126,31 +126,35 @@ local function dust(rig, n: number)
 	end
 end
 
--- Bram: axe on the shoulder (BuildVillainProps welds it for REST.Cabin), heavy hunched breathing
+-- Bram (v2, 2026-12-19): stands still, both fists on the handle of his axe, which rests head-down on the floor in
+-- front of him (BuildVillainProps welds it to the Right Arm for REST.Cabin). Slow menacing breath; now and then a slow
+-- head turn, or he slowly lifts the axe and lets it drop back onto the floor with a thud of dust. No fast moves.
 local function cabin(rig, t: number, p: number, k: number)
 	local rest = M.REST.Cabin
-	local b = sin(t * 2.0) -- heavy breath, ~3 s
-	local lean, rsx, lsx, roll, pitch = -5 - 1.8 * b, 0, 0, 0, 3 * b
-	if rig.g == "tap" then -- lifts the axe off the shoulder and lets it drop back, twice
-		local q = p % 0.95
-		rsx = 24 * sin(math.min(q / 0.6, 1) * pi) * (if q < 0.6 then 1 else 0)
-	elseif rig.g == "swing" then -- raises the axe high, slams it down, holds, back on the shoulder
-		local up = env(p, 0, 1.1, 1.35, 1.5) * 70
-		local down = env(p, 1.35, 1.5, 2.1, 3.2) * -30
-		rsx = up + down
-		lean += env(p, 0, 1.1, 1.3, 1.5) * 5 - env(p, 1.35, 1.5, 2.1, 3.2) * 9
-		lsx = env(p, 0.2, 1.2, 2.1, 3.0) * 22
-	elseif rig.g == "crack" then -- slow neck crack to one side
-		roll = env(p, 0, 0.7, 1.6, 2.6) * 16 * rig.side
+	local b = sin(t * 1.3) -- slow breath, ~5 s
+	local lean, lift, yaw = -2 - 1.2 * b, 0, 0
+	if rig.g == "lift" then -- up 1.3 s, hold 0.4 s, drop in 0.18 s, settle
+		lift = if p < 1.7 then env(p, 0, 1.3, 1.7, 99) * 22 else env(p, 0, 0, 1.7, 1.88) * 22
+		if p >= 1.88 and not rig.thud then
+			rig.thud = true
+			dust(rig, 12)
+		end
+		lean -= env(p, 1.8, 1.95, 2.1, 2.8) * 2 -- small forward nod on the impact
+	elseif rig.g == "look" then -- slow head turn to one side and back
+		yaw = env(p, 0, 1.2, 2.4, 3.8) * 25 * rig.side
+	end
+	if rig.g ~= "lift" then
+		rig.thud = false
 	end
 	local j, base = rig.j, rig.base
 	j.root.C0 = M.c0(base.root, Vector3.new(lean, 0, 0))
 	j.rh.C0 = M.c0(base.rh, Vector3.new(-lean, 0, 0))
 	j.lh.C0 = M.c0(base.lh, Vector3.new(-lean, 0, 0))
-	local shrug = Vector3.new(0, 0.05 * b, 0)
-	j.rs.C0 = M.c0(base.rs, rest.rs + Vector3.new(rsx * k, 0, 0), shrug)
-	j.ls.C0 = M.c0(base.ls, rest.ls + Vector3.new(lsx * k + 3 * b, 0, 0), shrug)
-	return Vector3.new(pitch, 0, roll * k)
+	local shrug = Vector3.new(0, 0.03 * b, 0)
+	local arms = Vector3.new(lift * k - lean, 0, 0) -- arms counter the lean so the axe stays put on the floor
+	j.rs.C0 = M.c0(base.rs, rest.rs + arms, shrug)
+	j.ls.C0 = M.c0(base.ls, rest.ls + arms, shrug)
+	return Vector3.new(-3 + 2 * b, yaw * k, 0)
 end
 
 -- Old Mummy: arms out, slow sway; bandage strips flutter; head tilts / lurches shake dust off
