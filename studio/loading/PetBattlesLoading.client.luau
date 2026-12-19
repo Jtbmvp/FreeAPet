@@ -9,7 +9,7 @@ local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 
 local IMG = {
-	logo = "rbxassetid://108845930047914",
+	logo = "rbxassetid://84902248289999",
 	capsule = "rbxassetid://105302519233527",
 	stud = "rbxassetid://102359023454172",
 }
