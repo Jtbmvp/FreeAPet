@@ -1,7 +1,7 @@
 --!nonstrict
 -- ServerScriptService.VillainServer (2026-12-18): the interior NPCs are the biome villains (ReplicatedStorage.Villains).
--- Bram (cabin), Old Mummy (pyramid), Sir Gareth (castle): "Talk" prompt + a slow, heavy idle (the user's own R6
--- models, untouched). Mr. Frost (igloo) keeps MrFrostServer for his prompt and idle.
+-- Bram (cabin), Old Mummy (pyramid), Sir Gareth (castle): "Talk" prompt (their idles are client-side, VillainIdle).
+-- Mr. Frost (igloo) keeps MrFrostServer for his prompt and idle.
 -- The scenes are client-only (VillainClient / MrFrostClient); the only thing the client asks the server is the
 -- battle challenge, which is checked here (known villain, near it, not in battle, rate limit) and answered with
 -- the "BATTLE COMING SOON" toast. No battle yet, nothing saved.
@@ -14,10 +14,6 @@ local Folder = ReplicatedStorage:WaitForChild("Villains")
 local D = require(Folder:WaitForChild("VillainData"))
 local ChallengeRemote = Folder:WaitForChild("Remotes"):WaitForChild("Challenge") :: RemoteEvent
 local NotifyService = require(ServerScriptService:WaitForChild("Server"):WaitForChild("Services"):WaitForChild("NotifyService"))
-
-local IDLE_R6 = "rbxassetid://180435571"
-local IDLE_R15 = "rbxassetid://507766388"
-local IDLE_SPEED = 0.55 -- slow and heavy: the villains breathe, they don't fidget
 
 local roots: { [string]: BasePart } = {}
 local lastChallenge: { [Player]: number } = {}
@@ -46,21 +42,8 @@ local function setup(id: string, model: Model)
 	end
 	(prompt :: ProximityPrompt).ActionText = "Talk";
 	(prompt :: ProximityPrompt).ObjectText = villain.name
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
-		animator.Parent = humanoid
-		local animation = Instance.new("Animation")
-		animation.AnimationId = if humanoid.RigType == Enum.HumanoidRigType.R6 then IDLE_R6 else IDLE_R15
-		local ok, track = pcall(function()
-			return (animator :: Animator):LoadAnimation(animation)
-		end)
-		if ok and track then
-			track.Looped = true
-			track.Priority = Enum.AnimationPriority.Idle
-			track:Play(0.3, 1, IDLE_SPEED)
-		end
-	end
+	-- (2026-12-18) no server idle track any more: each client runs ReplicatedStorage.Villains.VillainIdle
+	-- (axe on the shoulder, mummy sway, ghost float) through VillainClient, smooth and without network.
 end
 
 for _, id in D.Order do

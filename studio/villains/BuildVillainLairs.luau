@@ -35,7 +35,9 @@ local function setup(roomName, build)
 	params.FilterDescendantsInstances = { npc, lair }
 	local function at(x, z, yaw)
 		local p = (base * CFrame.new(x, 0, -z)).Position
-		local hit = workspace:Raycast(p + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), params)
+		-- (2026-12-18 fix) cast from just above the floor: from root + 4 it hit things above the floor and the
+		-- castle braziers / pyramid jars ended up floating 4-7 studs up
+		local hit = workspace:Raycast(p + Vector3.new(0, -1.5, 0), Vector3.new(0, -10, 0), params)
 		local y = if hit then hit.Position.Y else p.Y - 3
 		return CFrame.new(p.X, y, p.Z) * base.Rotation * CFrame.Angles(0, math.rad(yaw or 0), 0)
 	end

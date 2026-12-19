@@ -13,11 +13,13 @@ local Cinematic = require(ReplicatedStorage:WaitForChild("CinematicDialogue"))
 local Folder = ReplicatedStorage:WaitForChild("Villains")
 local D = require(Folder:WaitForChild("VillainData"))
 local Scene = require(Folder:WaitForChild("VillainScene"))
+-- (2026-12-18) procedural idles (axe / bandages / ghost float); their neck offset is added to the look-at below
+local Idle = require(Folder:WaitForChild("VillainIdle"))
 
 local talking: string? = nil
 local dialogue: any = nil
 
-type HeadRig = { head: BasePart, torso: BasePart, neck: Motor6D, base: CFrame, yaw: number, pitch: number }
+type HeadRig = { head: BasePart, torso: BasePart, neck: Motor6D, base: CFrame, yaw: number, pitch: number, idle: any }
 local rigs: { [string]: HeadRig } = {}
 
 local function watch(id: string, model: Model)
@@ -39,7 +41,7 @@ local function watch(id: string, model: Model)
 	local head = model:WaitForChild("Head", 30)
 	local neck = torso and torso:WaitForChild("Neck", 10)
 	if torso and torso:IsA("BasePart") and head and head:IsA("BasePart") and neck and neck:IsA("Motor6D") then
-		rigs[id] = { head = head, torso = torso, neck = neck, base = neck.C0, yaw = 0, pitch = 0 }
+		rigs[id] = { head = head, torso = torso, neck = neck, base = neck.C0, yaw = 0, pitch = 0, idle = Idle.rig(id, model) }
 	end
 end
 
@@ -58,10 +60,12 @@ end
 
 RunService.RenderStepped:Connect(function(dt)
 	local camPos = Workspace.CurrentCamera.CFrame.Position
+	local now = os.clock()
 	for id, rig in rigs do
 		if not rig.neck.Parent or (camPos - rig.head.Position).Magnitude > 120 then
 			continue
 		end
+		local extra = if rig.idle then Idle.step(rig.idle, now, dt, talking == id and dialogue ~= nil) else Vector3.zero
 		local origin = rig.torso.CFrame * rig.base.Position
 		local target: Vector3? = if talking == id and dialogue then Cinematic.eyes() else nil
 		if not target then
@@ -86,7 +90,9 @@ RunService.RenderStepped:Connect(function(dt)
 		local a = 1 - math.exp(-dt * 3) -- slower than the friendly NPCs: a cold, steady stare
 		rig.yaw += (ty - rig.yaw) * a
 		rig.pitch += (tp - rig.pitch) * a
-		rig.neck.C0 = CFrame.new(rig.base.Position) * CFrame.fromEulerAnglesYXZ(rig.pitch, rig.yaw, 0) * rig.base.Rotation
+		rig.neck.C0 = CFrame.new(rig.base.Position)
+			* CFrame.fromEulerAnglesYXZ(rig.pitch + math.rad(extra.X), rig.yaw + math.rad(extra.Y), math.rad(extra.Z))
+			* rig.base.Rotation
 	end
 end)
 
