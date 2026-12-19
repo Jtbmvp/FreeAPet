@@ -817,7 +817,7 @@ end)
 
 -- The welcome waits for a quiet screen: starter picked, no battle, no daily popup, no menu.
 local function screenIsFree(): boolean
-	if player:GetAttribute("InBattle") or player:GetAttribute("MenuOpen") or dailyOpen() then
+	if player:GetAttribute("InBattle") or player:GetAttribute("MenuOpen") or player:GetAttribute("LoadingScreen") or dailyOpen() then
 		return false
 	end
 	local starter = player.PlayerGui:FindFirstChild("StarterChoiceDesign")

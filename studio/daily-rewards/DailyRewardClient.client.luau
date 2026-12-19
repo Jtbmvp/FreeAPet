@@ -823,7 +823,8 @@ StateRemote.OnClientEvent:Connect(function(view)
 			task.spawn(function()
 				task.wait(3) -- let the HUD and the join toasts settle first
 				local t0 = os.clock()
-				while popupOpen() and os.clock() - t0 < 30 do -- e.g. "Welcome back!"
+				-- e.g. "Welcome back!", or the Pet Battles loading screen still up
+				while (popupOpen() or player:GetAttribute("LoadingScreen")) and os.clock() - t0 < 30 do
 					task.wait(0.5)
 				end
 				task.wait(0.4)
