@@ -34,11 +34,11 @@ local LINES = {
 	accepted = "You'd do that for an old fisherman? It hunts around this frozen lake on the Ice Island. Capture that Saber Tooth, and my fish will be safe again!",
 	active = "The Saber Tooth is still out there... I heard it scratching at the ice last night. Careful, friend, those fangs are no joke.",
 	ready = "You caught the Saber Tooth?! Listen... no more scratching under the ice. The fish are biting again!",
-	thanks = "Look at my bucket filling up! As thanks, I've added my Last Chance Capsule to the Traveler's Shop. And ask me about the Frost Capsule...",
+	thanks = "Look at my bucket filling up! I'll never forget this, friend. And ask me about Mr. Frost sometime...",
 	menu = "Back again, friend? The fish are biting, thanks to you. What can I do for you?",
 	-- The villain is Mr. Frost, the snowman in the Igloo (owner decision 2026-12-18; replaced Isolde Hailstrom).
 	story = {
-		"The Frost Capsule... then you must hear about Mr. Frost. Yes, the snowman in the igloo. Don't let that grin fool you.",
+		"Mr. Frost... then you must hear about Mr. Frost. Yes, the snowman in the igloo. Don't let that grin fool you.",
 		"He showed up one winter, smiling and waving his little twig arms. Everyone on the Ice Island thought he was the sweetest thing they'd ever seen.",
 		"But Mr. Frost loves the way ice keeps things perfect. Nothing melts, nothing grows old, nothing ever changes.",
 		"So he started a collection inside that igloo. Not of snowballs... of pets, frozen solid as ice statues. He says he's keeping them perfect forever.",
@@ -116,7 +116,7 @@ local function sendMenu(player: Player, data: any, text: string)
 	local told = data[D.STATE_KEY].frostTold == true
 	send(player, "menu", text, {
 		{ "shop", "Show me the shop." },
-		{ "story", if told then "Tell me about Mr. Frost again." else "Tell me about the Frost Capsule." },
+		{ "story", "Tell me about Mr. Frost." },
 		{ "bye", "Goodbye." },
 	})
 end

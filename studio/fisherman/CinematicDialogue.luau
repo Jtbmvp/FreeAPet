@@ -91,7 +91,9 @@ end
 -- Pulled in if a wall is behind or beside. Returns the CFrame, the focus distance and how much it was pulled in.
 local function shoulderShot(opts: Options, from: Vector3, sideSign: number, yaw: number, pitch: number, back: number): (CFrame, number, number)
 	local params = rayParams(opts)
-	local target = opts.focus.Position - Vector3.new(0, 0.35, 0)
+	-- (2026-12-20) focusPos = smoothed focus set by the live camera loop, so an NPC whose head moves in steps
+	-- (anchored, server-driven idle at 20 Hz, e.g. Mr. Frost) never shakes the camera.
+	local target = ((opts :: any).focusPos or opts.focus.Position) - Vector3.new(0, 0.35, 0)
 	local fwd = flat(target - from)
 	local right = fwd:Cross(Vector3.yAxis)
 	local offset = right * sideSign * SHOULDER_SIDE + Vector3.new(0, SHOULDER_UP, 0)
@@ -419,6 +421,9 @@ function CinematicDialogue.open(opts: Options)
 			clampGoals()
 		end
 	end))
+	local optsAny: any = opts
+	optsAny.focusPos = nil
+	local smoothFocus: Vector3? = nil
 	local t0 = os.clock() + 0.95
 	task.delay(0.95, function()
 		if self.closed then
@@ -434,6 +439,9 @@ function CinematicDialogue.open(opts: Options)
 			dist += (goalDist - dist) * a
 			local t = os.clock() - t0
 			local sway = math.min(t / 2, 1) -- breathing fades in, no jump after the ease-in
+			local fp = opts.focus.Position
+			smoothFocus = if smoothFocus then smoothFocus:Lerp(fp, 1 - math.exp(-dt * 2.5)) else fp
+			optsAny.focusPos = smoothFocus
 			local h = myHead()
 			local cf, d = shoulderShot(opts, if h then h.Position else fromPos, sideSign, yaw, pitch, dist)
 			camera.CFrame = cf * CFrame.new(math.sin(t * 0.35) * 0.04 * sway, math.sin(t * 0.5) * 0.025 * sway, 0)

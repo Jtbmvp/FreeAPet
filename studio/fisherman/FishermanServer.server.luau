@@ -38,7 +38,7 @@ local LINES = {
 	menu = "Back again, friend? What can I do for you?",
 	-- (2026-12-18) The villain is Bram, the lumberjack in the cabin (ReplicatedStorage.Villains.VillainData.Cabin).
 	story = {
-		"Ah... then you need to hear about Bram, the lumberjack in the cabin up the hill.",
+		"Bram... ah, then you need to hear about Bram, the lumberjack in the cabin up the hill.",
 		"He used to be the forest keeper. Planted a sapling for every tree he cut. We all trusted him.",
 		"Then gold got into his head. Now he's cutting down the whole forest, tree after tree. Where his axe passes, nothing grows back.",
 		"The streams run dry, the critters flee their homes... even my fish are too scared to bite!",
@@ -117,7 +117,7 @@ local function sendMenu(player: Player, data: any, text: string)
 	local told = data[D.STATE_KEY].natureTold == true
 	send(player, "menu", text, {
 		{ "shop", "Show me your shop." },
-		{ "story", if told then "Tell me about Bram again." else "Tell me about the Nature Capsule." },
+		{ "story", "Tell me about Bram." },
 		{ "bye", "Goodbye." },
 	})
 end

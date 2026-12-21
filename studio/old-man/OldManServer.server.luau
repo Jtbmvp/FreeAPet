@@ -36,11 +36,11 @@ local LINES = {
 	accepted = "You'd catch it? Ha! Brave or foolish, I can't tell which. It haunts the village here in the Forgotten Kingdom. Catch that Phantom Steed and let an old man sleep!",
 	active = "Still no luck? It galloped right past my window again last night. It's fast, so don't blink.",
 	ready = "You caught the Phantom Steed?! Hah! Tonight I'll sleep like a baby... a very old, very wrinkly baby.",
-	thanks = "Here, some coins and Pet Capsules from my old savings. Don't spend it all on sweets! And ask me about the Royal Capsule sometime...",
+	thanks = "Here, some coins and Pet Capsules from my old savings. Don't spend it all on sweets! And ask me about Sir Gareth sometime...",
 	menu = "Oh, it's you again. The village is quiet now, thanks to you. What do you want?",
 	-- (2026-12-18) The villain is Sir Gareth, the ghost knight in the castle (ReplicatedStorage.Villains.VillainData.Castle).
 	story = {
-		"The Royal Capsule? Hmph. Then you'd better hear about Sir Gareth, the ghost knight up in the castle. Lean on the wall, this takes a while.",
+		"Ah... Sir Gareth. Hmph. Then you'd better hear about Sir Gareth, the ghost knight up in the castle. Lean on the wall, this takes a while.",
 		"Gareth was the king's own knight. Swore to guard his throne with his life. Then he decided he'd rather sit on it.",
 		"Nobody would bow to a traitor... so with his dying breath he cursed the crown, and made everyone forget the king instead.",
 		"By morning, nobody remembered the king's name. Not his face, not his voice. That's why they call it the Forgotten Kingdom.",
@@ -118,7 +118,7 @@ local function sendMenu(player: Player, data: any, text: string)
 	local told = data[D.STATE_KEY].royalTold == true
 	send(player, "menu", text, {
 		{ "shop", "Show me the shop." },
-		{ "story", if told then "Tell me about Sir Gareth again." else "Tell me about the Royal Capsule." },
+		{ "story", "Tell me about Sir Gareth." },
 		{ "bye", "Goodbye." },
 	})
 end

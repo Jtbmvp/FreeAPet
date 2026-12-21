@@ -38,7 +38,7 @@ local LINES = {
 	menu = "Back again, friend? Thanks to you, I've got water to spare. What can I do for you?",
 	-- (2026-12-18) The villain is the Old Mummy in the Pyramid (ReplicatedStorage.Villains.VillainData.Pyramid).
 	story = {
-		"The Desert Capsule... then you must hear about the Old Mummy, deep inside the Pyramid.",
+		"Oh... the Mummy... then you must hear about the Old Mummy, deep inside the Pyramid.",
 		"Three thousand years it has guarded that tomb. Three thousand years of sand... and a thirst that never ends.",
 		"It drinks the desert dry. Every spring, every oasis, sucked down through the roots of the dunes, just to keep its old bones from crumbling.",
 		"It even cursed the Sand Wyrm with its own endless thirst. That's why the poor beast drank our oasis dry.",
@@ -116,7 +116,7 @@ local function sendMenu(player: Player, data: any, text: string)
 	local told = data[D.STATE_KEY].desertTold == true
 	send(player, "menu", text, {
 		{ "shop", "Show me the shop." },
-		{ "story", if told then "Tell me about the Old Mummy again." else "Tell me about the Desert Capsule." },
+		{ "story", "Tell me about the Old Mummy." },
 		{ "bye", "Goodbye." },
 	})
 end
