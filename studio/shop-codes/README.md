@@ -31,3 +31,10 @@ delete any code. AdminService checks the admin on every call; GlobalCodes checks
 - **Studio has its own list** (`GlobalCodes_Studio`). Codes for players must be made in the published game.
 - Changing a code from CodeList stores a copy, which wins; deleting the copy brings the original back.
 - A player who used a name cannot use it again, even if the code is deleted and made again.
+
+## Card put back (2026-12-23, evening)
+
+The Store's "less plastic" restyle dropped the card from ShopPanel by accident; the "Codes" button, the admin page and the
+server were still there. `restore-card.patch` puts it back in the new style (apply it to the restyled ShopPanel).
+By the owner's request the present now hops, squashes and shakes, with a warm light shining out of it. With reduced motion it stands still.
+Checked in a Studio playtest with a disposable save: wrong code refused, right code paid once, used code refused. Not checked on a phone.
