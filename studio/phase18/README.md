@@ -1,8 +1,8 @@
 # Phase 18: quests, merchants and shops (2026-12-23)
 
-Four NPC quests with real battles, four merchants with physical shops, quest cards, tracker and interior access. Everything is behind `Phase18Flags`, all `false`. The published game behaves as before until an owner turns them on.
+Four NPC quests with real battles, four merchants with physical shops, quest cards, tracker and interior access. Everything is behind `Phase18Flags`. **All seven are `true` since 2026-12-23, approved by the owner: players get Phase 18 with the next publish.**
 
-**This folder is a mirror of the shared place.** Every file is byte for byte the live script. It is not in `default.project.json`: the place holds it outside the Rojo tree, like the other `studio/` folders.
+**This folder is a mirror of the shared place.** It was copied on the morning of 2026-12-23. Since then the place moved on: the villain battles of Phase 19 (`ClientMain`, `LiveAdapter`, `NpcGestures`, `QuestCard`, `QuestConversation`, `QuestLines`, `QuestRegistry`, `QuestState`, `QuestTracker`, `Runtime`) and the numbers of Phase 20 (`MerchantCatalogues`, `QuestTuning`, `ProductFacts`; see `studio/phase20-balance` on `dc/astra-matchmaking`). **For those files the place is newer: do not copy them back into it.** It is not in `default.project.json`: the place holds it outside the Rojo tree, like the other `studio/` folders.
 
 | Studio | File |
 |---|---|
@@ -18,10 +18,10 @@ Four NPC quests with real battles, four merchants with physical shops, quest car
 In Studio, press Play. The attribute `StudioBuild = true` on `Server.Phase18` turns the finished features on in Studio only; the published game never reads it.
 
 ## Turning it on for players
-Owner decision. Set `runtime`, `migration`, `quests`, `encounters`, `doors`, `shops` and `presentation` to `true` together. Never `doors` without `migration`: players who already opened an interior would lose it.
+Done on 2026-12-23. These go together: `runtime`, `migration`, `quests`, `encounters`, `doors`, `shops` and `presentation`. Never `doors` without `migration`: players who already opened an interior would lose it.
 
 ## Undo
-Flags off. The old prompts, doors, panel and Traveler's Shop come back by themselves.
+`runtime = false`, publish. The old prompts, doors, panel and Traveler's Shop come back by themselves.
 
 ## Changed scripts in this branch
 15 files in `fisherman`, `ice-fisherman`, `interiors`, `npc-quests`, `old-man`, `thirsty`, `traveler-shop` and `villains`. Each one was changed from exactly the version on `dc/astra-matchmaking` (only `InteriorDoorsServer` differed, by one blank line), so nothing newer is undone.

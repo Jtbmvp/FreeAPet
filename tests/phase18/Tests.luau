@@ -831,9 +831,9 @@ return function(P, compile)
 		local strict = table.clone(approved) strict.keepInteriorAccess = false local d = profile() d.npcMet = { Fisher = true }
 		eq(Migration.run(d, strict, T0), "Migrated") eq(Migration.canEnter(d, "Cabin"), false)
 	end)
-	test("as shipped every flag is off and the runtime starts nothing", function()
-		for name, on in require(P.Phase18Flags) do assert(on == false, name) end
-		eq(require(P.Runtime).start(), nil) eq(game:GetService("ReplicatedStorage"):FindFirstChild("Phase18"), nil)
+	test("every flag is on since the owner's approval, and with runtime off nothing starts", function()
+		for name, on in require(P.Phase18Flags) do assert(on == true, name) end
+		eq(require(P.Runtime).start({ flags = { runtime = false } }), nil) eq(game:GetService("ReplicatedStorage"):FindFirstChild("Phase18"), nil)
 	end)
 	-- Transcribed from the owner's message of 2026-12-22, not from the modules.
 	test("the owner's final quest table is the one configured", function()
@@ -1029,9 +1029,9 @@ return function(P, compile)
 		end
 	end)
 	test("start-up scripts do nothing while Phase 18 is switched off", function()
-		eq(require(P.Phase18Flags).runtime, false)
+		local off = P:Clone() off.Phase18Flags.Source = off.Phase18Flags.Source:gsub("= true,", "= false,")
 		local before = #game.ReplicatedStorage:GetChildren()
-		local run = compile((P.ServerBoot.Source:gsub("script%.Parent", "(...)"))) run(P)
+		local run = compile((P.ServerBoot.Source:gsub("script%.Parent", "(...)"))) run(off)
 		eq(#game.ReplicatedStorage:GetChildren(), before) eq(game.ReplicatedStorage:FindFirstChild("Phase18Client"), nil)
 		for _, name in require(P.ClientMain).MODULES do assert(P:FindFirstChild(name), name) end
 	end)
