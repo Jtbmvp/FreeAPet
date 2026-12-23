@@ -46,7 +46,7 @@ odds, statuses, Battle Items, special Capsule effects, player level curve, Daily
 | Player EXP, Daily Bundle, codes | none |
 | PvP | none |
 
-VIP: +10 % Cash, +10 % pet EXP, 74 pets instead of 50, golden name, one Master Capsule once. Friends: 5 % each, four count.
+VIP: +10 % Cash, +10 % pet EXP, 74 pets instead of 60 (50 without VIP), golden name, one Master Capsule once. Friends: 5 % each, four count.
 Roblox Plus: +10 % Cash, +5 % pet EXP (`Player.HasRobloxSubscription`, in the official documentation). Highest: Cash 1.40 (2.80 with 2x), pet EXP 1.35 (2.70).
 
 **These VIP, friend and Plus values are not behind `PUBLISHED`:** they go live with the next publish of the place.
@@ -115,6 +115,12 @@ other three guardians in Play (simulated only), damage preview against the hit, 
 
 ## For the owner to know
 
+**Blocker found on 2026-12-23: battles are off in the published game.** `Shared.Config.Battle.enabled = false` ("waits for the starters,
+decision 3"); Studio turns them on by itself, which hid it. Played with every Studio shortcut removed: as it is, there are no battles, and
+`Phase18.Runtime` refuses to start (no new quests, no merchants), while the lower passive income does arrive. With `enabled = true`: 16
+prompts, The Missing Catch played from talk to reward (+2,200 = 1,000 x 2.2), reconnect, and a purchase, all correct. **Do not publish
+before the owner decides on `Battle.enabled`.**
+
 **Phase 18 goes on with these numbers.** The owner approved it for players on 2026-12-23: all seven `Phase18Flags` are `true`, so the four
 merchants (with these prices and chances), the four new quests, their battles and interiors arrive with the same publish, and the old Traveler's
 Shop (capsules at 150-400 Cash) stops selling. Undo: `runtime = false`, publish.
@@ -126,7 +132,7 @@ Shop (capsules at 150-400 Cash) stops selling. Undo: `runtime = false`, publish.
    5,000 / 9,000), biome Capsule chance 5 % -> 15 %, Master Capsule 1 % -> 7.5 % per two hours.
 3. Not changed and now worth relatively more: Krampus (1,500 Cash per win) and the Daily Bundle (9,000-13,000 Cash).
 4. Krampus' cooldown is 10 minutes in the game, noted there as the owner's decision; the brief says 15. Left at 10.
-5. The brief's "48 to 72 slots" is the item bag. Pets had a limit of 50, so VIP is now 74.
+5. The brief's "48 to 72 slots" is the item bag. Pets have a limit of 50; with VIP it was 60 and is now 74.
 6. Friends' Cash limit went from 25 % to 20 %, and small bonuses now add up instead of multiplying.
 7. The brief asks why Krampus group victories fall in V1: `Bosses.luau` records 72 / 68 / 65 / 61 % for 1-4 players as an owner's
    decision. These simulations do not show that fall.
