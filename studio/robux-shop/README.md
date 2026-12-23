@@ -66,9 +66,7 @@ Only `ShopPanel` changed, plus one field (`minutes`) that `DesignHud` passes to 
 
 ### Starter Pack card
 
-![The Emerald Mantis attacks](starter-pack-attack.jpg)
-
-No box: the pack's own Emerald Mantis stands on a glowing stand, alive (`PetStage`, its real Idle clip), with the ten
+No box: the pack's own Emerald Mantis stands there, alive (`PetStage`, its real Idle clip), with the ten
 capsules and the potion circling it. When the Shop opens, it throws the three tiles into place. Every 7 to 10 seconds, or
 when tapped, it plays its real `Attack_EmeraldSlice` and the slash crosses the card. Built only from pictures and models
 already in the game; everything pauses when the card is out of view and stays still with Reduced Motion.

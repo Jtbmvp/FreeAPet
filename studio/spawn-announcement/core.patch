@@ -1,0 +1,195 @@
+--- a/ReplicatedStorage.Shared.Remotes
++++ b/ReplicatedStorage.Shared.Remotes
+@@ -14,4 +14,15 @@
+ 	action: { label: string, animalId: string, kind: string? }?,
+ 	icon: string?, -- key in Config.UI.icons; default depends on kind
++	spawn: WildSpawn?, -- a wild pet appeared: big message + chat line (NotifyService.WildSpawn)
++}
++
++-- `text` of the notification carries the same sentence, plain.
++export type WildSpawn = {
++	article: string, -- "A" | "An"
++	rarity: string,
++	name: string,
++	biome: string, -- biome id
++	biomeName: string,
++	hint: string?, -- small line under the message, for a quest pet
+ }
+ 
+--- a/ServerScriptService.Server.Services.NotifyService
++++ b/ServerScriptService.Server.Services.NotifyService
+@@ -8,4 +8,5 @@
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ 
++local Config = require(ReplicatedStorage.Shared.Config)
+ local Remotes = require(ReplicatedStorage.Shared.Remotes)
+ 
+@@ -45,4 +46,33 @@
+ 	end
+ end
++
++-- "A Legendary Spirit Wolf has spawned in the Forest!", on screen and in the chat (2026-12-23). To everyone, or only
++-- to `player` for a quest pet that is theirs alone. Which spawns are announced is the caller's rule.
++function NotifyService.WildSpawn(speciesId: string, player: Player?, hint: string?)
++	local species = Config.Species[speciesId]
++	if not species or not species.biome then
++		return
++	end
++	local biome = Config.Biomes[species.biome]
++	local biomeName = if biome then biome.displayName else species.biome
++	local article = if string.find(species.rarity, "^[AEIOU]") then "An" else "A"
++	local notification: Remotes.Notification = {
++		text = `{article} {species.rarity} {species.displayName} has spawned in the {biomeName}!`,
++		kind = "success",
++		spawn = {
++			article = article,
++			rarity = species.rarity,
++			name = species.displayName,
++			biome = species.biome,
++			biomeName = biomeName,
++			hint = hint,
++		},
++	}
++	if player then
++		NotifyService.Send(player, notification)
++	else
++		NotifyService.Broadcast(notification)
++	end
++end
+ 
+ function NotifyService.Start()
+--- a/ServerScriptService.Server.Services.ServerLuckService
++++ b/ServerScriptService.Server.Services.ServerLuckService
+@@ -106,9 +106,5 @@
+ 		return
+ 	end
+-	local biome = Config.Biomes[species.biome]
+-	NotifyService.Broadcast({
+-		text = `✨ A {species.rarity} {species.displayName} appeared in the {biome and biome.displayName or species.biome}!`,
+-		kind = "success",
+-	})
++	NotifyService.WildSpawn(record.speciesId)
+ end
+ 
+--- a/ServerScriptService.Server.Services.DebugService
++++ b/ServerScriptService.Server.Services.DebugService
+@@ -7,4 +7,5 @@
+ --   /luck <2|4|8|16>              give this server that Server Luck level (as if a potion was bought)
+ --   /wild <speciesId>             spawn that wild pet in its biome (tests the Mythic+ announcement)
++--   /spawnall                     one wild pet of each rarity, all of them announced (also below Mythic)
+ 
+ local Players = game:GetService("Players")
+@@ -95,4 +96,24 @@
+ }
+ 
++COMMANDS.spawnall = function(player)
++	for _, rarity in Config.RarityStyle.Order do
++		local made = false
++		for id, species in Config.Species do
++			if species.rarity == rarity and species.biome and not species.starter and not species.eventOnly then
++				made = AnimalService.SpawnWild(species.biome, id) ~= nil
++				if made then
++					if not Config.Luck.announced[rarity] then
++						NotifyService.WildSpawn(id)
++					end
++					break
++				end
++			end
++		end
++		if not made then
++			reply(player, `No {rarity} pet could be spawned.`)
++		end
++	end
++end
++
+ function DebugService.Start()
+ 	if not (RunService:IsStudio() and Config.Debug.enabled) then
+@@ -120,5 +141,5 @@
+ 		command.Parent = TextChatService
+ 	end
+-	print("[DebugService] QA commands: /givepet <speciesId> [level], /battles on|off, /luck <2|4|8|16>, /wild <speciesId>")
++	print("[DebugService] QA commands: /givepet <speciesId> [level], /battles on|off, /luck <2|4|8|16>, /wild <speciesId>, /spawnall")
+ end
+ 
+--- a/ServerScriptService.QuestTargetService
++++ b/ServerScriptService.QuestTargetService
+@@ -95,5 +95,6 @@
+ 	entry.targetSpawns = (tonumber(entry.targetSpawns) or 0) + 1
+ 	entry.targetSpawnedAt = os.time()
+-	NotifyService.Send(player, { text = message, kind = "info", icon = "info" } :: any)
++	-- only this player is told; the last sentence of `message` ("Look for the glow.") is the small line under it
++	NotifyService.WildSpawn(species, player, message:match("[!.] (.+)$"))
+ 	return true
+ end
+--- a/StarterPlayer.StarterPlayerScripts.Client.Controllers.Notifications
++++ b/StarterPlayer.StarterPlayerScripts.Client.Controllers.Notifications
+@@ -7,4 +7,5 @@
+ local Players = game:GetService("Players")
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
++local TextChatService = game:GetService("TextChatService")
+ local TweenService = game:GetService("TweenService")
+ 
+@@ -143,4 +144,20 @@
+ end
+ 
++-- A wild pet appeared: the same sentence as a system line in the chat, rarity and name in the rarity's colour.
++local function toChat(spawned: Remotes.WildSpawn)
++	local token = Config.RarityStyle.Tokens[spawned.rarity]
++	local channels = TextChatService:WaitForChild("TextChannels", 10)
++	local channel = channels and channels:WaitForChild("RBXGeneral", 10)
++	if not token or not channel or not channel:IsA("TextChannel") then
++		return
++	end
++	local function paint(text: string): string
++		return `<b><font color="#{token.color:ToHex()}">{text}</font></b>`
++	end
++	channel:DisplaySystemMessage(
++		`{spawned.article} {paint(spawned.rarity)} {paint(spawned.name)} has spawned in the {spawned.biomeName}!`
++	)
++end
++
+ function Notifications.SetPresenter(fn: (notification: any) -> ())
+ 	presenter = fn
+@@ -179,4 +196,7 @@
+ 
+ 	Remotes.Get("Notify").OnClientEvent:Connect(function(notification)
++		if notification.spawn then
++			task.spawn(toChat, notification.spawn)
++		end
+ 		if presenter then
+ 			presenter(notification)
+--- a/StarterPlayer.StarterPlayerScripts.Client.Controllers.DesignHud
++++ b/StarterPlayer.StarterPlayerScripts.Client.Controllers.DesignHud
+@@ -73,4 +73,6 @@
+ 	local Popups: any = (require(Screens.Popups) :: any).new(popupEnv.Stage, popupEnv.Dim)
+ 	local Notices: any = (require(Screens.Notices) :: any).new(popupEnv.Stage)
++	local SpawnBanner: any = (require(Screens.SpawnBanner) :: any).new(popupEnv.Stage)
++	local spawnRoom = 0 -- height the spawn message takes: the notices move below it
+ 	local Manager: any = UIManager.new({
+ 		Dim = env.Dim,
+@@ -93,5 +95,10 @@
+ 		H:SetOverscan(env.OverX, env.OverY, pinned)
+ 		Settings:Dock(H:SettingsCorner())
+-		Notices:Dock(H:BaseBottom() + NOTICE_GAP)
++		SpawnBanner:Dock(H:BaseBottom() + NOTICE_GAP)
++		Notices:Dock(H:BaseBottom() + NOTICE_GAP + spawnRoom)
++	end
++	SpawnBanner.Resized = function(height: number)
++		spawnRoom = height
++		fitEdges()
+ 	end
+ 	env.OnFit = fitEdges
+@@ -123,5 +130,5 @@
+ 			or screenVisible("StarterChoiceDesign", "StarterPick")
+ 	end
+-	Popups.Held, Notices.Held = noticesHeld, noticesHeld
++	Popups.Held, Notices.Held, SpawnBanner.Held = noticesHeld, noticesHeld, noticesHeld
+ 
+ 	------------------------------------------------------------------ live HUD
+@@ -1224,4 +1231,6 @@
+ 				end,
+ 			})
++		elseif notification.spawn then
++			SpawnBanner:Push(notification.spawn)
+ 		else
+ 			Notices:Push(notification.text, notification.icon, notification.kind)

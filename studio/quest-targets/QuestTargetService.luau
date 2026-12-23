@@ -94,7 +94,8 @@ function M.ForQuest(player: Player, data: any, questId: string, npcRoot: BasePar
 	live[keyOf(player, questId)] = record
 	entry.targetSpawns = (tonumber(entry.targetSpawns) or 0) + 1
 	entry.targetSpawnedAt = os.time()
-	NotifyService.Send(player, { text = message, kind = "info", icon = "info" } :: any)
+	-- only this player is told; the last sentence of `message` ("Look for the glow.") is the small line under it
+	NotifyService.WildSpawn(species, player, message:match("[!.] (.+)$"))
 	return true
 end
 
