@@ -23,6 +23,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
+local Portraits = require(script.Parent:WaitForChild("NpcPortraits")) :: any
 
 local SERIF = "rbxasset://fonts/families/Merriweather.json"
 local FONT_LINE = Font.new(SERIF, Enum.FontWeight.Regular)
@@ -326,6 +327,28 @@ function CinematicDialogue.open(opts: Options)
 	end
 	self.lineShadow = textLabel("LineShadow", Color3.new(0, 0, 0), 0.5)
 	self.line = textLabel("Line", WHITE, 0)
+	-- (2026-12-23) Who is speaking: the NPC's portrait on a small dark plate left of the line. Without one the
+	-- line stays centred over the whole width.
+	local face = Portraits.of(Portraits.nameOf(opts.subject))
+	local plate: Frame? = nil
+	if face then
+		local p = Instance.new("Frame")
+		p.Name, p.BackgroundColor3, p.BackgroundTransparency, p.BorderSizePixel = "Portrait", Color3.fromHex("15171C"), 1, 0
+		local image = Instance.new("ImageLabel")
+		image.Name, image.BackgroundTransparency, image.Size = "Image", 1, UDim2.fromScale(1, 1)
+		image.Image, image.ScaleType, image.ImageTransparency = face, Enum.ScaleType.Fit, 1
+		image.Parent = p
+		for _, target in { p, image } do
+			local round = Instance.new("UICorner")
+			round.CornerRadius = UDim.new(0, 8)
+			round.Parent = target
+		end
+		p.Parent = gui
+		tween(p, 0.4, { BackgroundTransparency = 0.45 })
+		tween(image, 0.4, { ImageTransparency = 0 })
+		self.line.TextXAlignment, self.lineShadow.TextXAlignment = Enum.TextXAlignment.Left, Enum.TextXAlignment.Left
+		plate = p
+	end
 	local options = Instance.new("Frame")
 	options.Name = "Options"
 	options.BackgroundTransparency = 1
@@ -346,6 +369,16 @@ function CinematicDialogue.open(opts: Options)
 		local top = math.max(h * 0.055, GuiService:GetGuiInset().Y + 2)
 		self.line.Position = UDim2.new(0.5, 0, 0, top)
 		self.lineShadow.Position = UDim2.new(0.5, 2, 0, top + 2)
+		if plate then
+			local size = math.clamp(math.round(h * 0.19), 64, 210)
+			local side = math.max(16, math.round(camera.ViewportSize.X * 0.05)) -- clear of a phone's notch
+			local from = side + size + math.round(size * 0.14)
+			plate.Position, plate.Size = UDim2.fromOffset(side, top), UDim2.fromOffset(size, size)
+			for shift, t in { [0] = self.line, [2] = self.lineShadow } do
+				t.AnchorPoint = Vector2.zero
+				t.Position, t.Size = UDim2.fromOffset(from + shift, top + shift), UDim2.new(1, -from - side, 0.2, 0)
+			end
+		end
 		-- Touch: the same rows, but each answer is about 40 px tall to tap.
 		self.tapPadding = if UserInputService.TouchEnabled then math.max(0, math.round((38 - self.optionSize) / 2)) else 0
 		list.Padding = UDim.new(0, if self.tapPadding > 0 then 2 else math.round(self.optionSize * 0.9))
@@ -610,6 +643,8 @@ function CinematicDialogue:close()
 			tween(d, 0.25, { TextTransparency = 1 })
 		elseif d:IsA("Frame") then
 			tween(d, 0.25, { BackgroundTransparency = 1 })
+		elseif d:IsA("ImageLabel") then
+			tween(d, 0.25, { ImageTransparency = 1 })
 		end
 	end
 	local function restore()

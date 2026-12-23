@@ -38,7 +38,8 @@ function Card.show(body: any)
 	gui.Name, gui.ResetOnSpawn, gui.DisplayOrder, gui.IgnoreGuiInset = "Phase18QuestCard", false, 85, true -- above the dialogue
 	local tall = HEAD + 78 + (if body.text then 84 else 0) + #rows * ROW + (if #rows > 0 then 12 else 0)
 	local card = Html.box(gui, { name = "Card", w = W, h = tall, bg = Html.GLASS, alpha = 0.9, r = 8, b = 5 })
-	card.AnchorPoint, card.Position = Vector2.new(0, 0.5), UDim2.new(0, 36, 0.6, 0)
+	local middle = if Workspace.CurrentCamera.ViewportSize.Y < 500 then 0.66 else 0.6 -- phones: below the speaker's portrait
+	card.AnchorPoint, card.Position = Vector2.new(0, 0.5), UDim2.new(0, 36, middle, 0)
 	local head = Html.box(card, { name = "Head", w = W, h = HEAD, r = 8, b = 5, grad = if done then Theme.Grad.Gold else Theme.Grad.Green })
 	Html.studs(head, 8)
 	Html.label(head, { name = "Title", text = body.title, ts = 36, stroke = 8, z = 3 })
@@ -63,7 +64,7 @@ function Card.show(body: any)
 	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = full }):Play()
 	task.delay(Card.SECONDS, function()
 		if current ~= gui then return end
-		local out = TweenService:Create(card, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(0, -W * full - 60, 0.6, 0) })
+		local out = TweenService:Create(card, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(0, -W * full - 60, middle, 0) })
 		out:Play()
 		out.Completed:Wait()
 		if current == gui then Card.hide() end

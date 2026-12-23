@@ -1,0 +1,41 @@
+--!strict
+-- ReplicatedStorage.NpcPortraits: the portrait of each NPC (head and shoulders, transparent, 512x512), made
+-- from the NPC's own model. The files are in assets/npc-portraits, one PNG per name below.
+-- An empty id means "not uploaded yet": the dialogue then shows no portrait and the Quests panel its old icon.
+local Portraits = {}
+
+Portraits.Images = {
+	["Fisherman"] = "",
+	["Thirsty Man"] = "",
+	["Ice Fisherman"] = "",
+	["Old Man"] = "",
+	["GnomBert"] = "",
+	["Zahir"] = "",
+	["Mori"] = "",
+	["Sebastian"] = "",
+	["Bram"] = "",
+	["Old Mummy"] = "",
+	["Mr. Frost"] = "",
+	["Sir Gareth"] = "",
+} :: { [string]: string }
+
+-- Model names in Workspace that differ from the NPC's name.
+local MODELS: { [string]: string } = { Gui = "Fisherman", FisherMan = "Ice Fisherman", OldMan = "Old Man", ["Thirsty Man"] = "Thirsty Man" }
+-- The villains are all called QuestNpc: the interior they stand in tells who it is.
+local INTERIORS: { [string]: string } = { CabinInterior = "Bram", PyramidInterior = "Old Mummy", IglooInterior = "Mr. Frost", CastleInterior = "Sir Gareth" }
+
+-- The image of an NPC by name, or nil when there is none.
+function Portraits.of(name: string?): string?
+	local id = if name then Portraits.Images[name] else nil
+	return if id and id ~= "" then id else nil
+end
+
+-- Which NPC a model is, or nil for anybody else.
+function Portraits.nameOf(model: Instance): string?
+	local merchant = model:GetAttribute("MerchantId")
+	if typeof(merchant) == "string" then return merchant end
+	if model.Name == "QuestNpc" then return if model.Parent then INTERIORS[model.Parent.Name] else nil end
+	return MODELS[model.Name]
+end
+
+return Portraits

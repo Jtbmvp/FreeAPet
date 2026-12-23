@@ -10,6 +10,7 @@ Four NPC quests with real battles, four merchants with physical shops, quest car
 | StarterPlayer.StarterPlayerScripts.ClientBoot | ClientBoot.client.luau |
 | StarterPlayer.StarterPlayerScripts.MerchantIdle | MerchantIdle.client.luau |
 | ReplicatedStorage.MerchantPoses (a copy also stays in Server.Phase18) | MerchantPoses.luau |
+| ReplicatedStorage.NpcPortraits (PNGs in npc-portraits/, not uploaded yet) | NpcPortraits.luau |
 | ReplicatedStorage.Shared.Audio, StarterPlayerScripts.AudioBoot | ../audio |
 | ServerStorage.Phase18_Staging, Phase10_Staging: tests and tools only | ../../tests/phase18, ../../tests/audio, LivePatches, ShopModelCheck, EconomyProposal, ../audio/AudioPatches |
 
@@ -27,5 +28,5 @@ Flags off. The old prompts, doors, panel and Traveler's Shop come back by themse
 
 ## Not in this branch
 - **`src/` is older than the place.** The approved economy values (`Config.Economy`, `Biomes`, `Rarities`, `Battle`, `Inventory`, `BalanceTuning`, `BattleMath`, `ProfileMigration`) and the combat side of quests (`Combat.QuestBattle`, `QuestEncounter`, `BattleService`) are live in the place and need the usual place-to-repository sync by their owners. **Do not sync `src/` into the place before that**, it would undo them.
-- `DailyRewardClient`: changed again by someone else since; the live version is theirs.
+- `DailyRewardClient`: the live version is newer than this repository and belongs to someone else. Its few added lines for the portraits are in npc-portraits/README.md.
 - Models, animations and map changes: they live in the place.
