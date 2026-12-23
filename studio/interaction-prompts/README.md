@@ -13,3 +13,14 @@
 
 Checked in a playtest: 30 prompts of the place, the Gingerbread Man and a wild pet. Less than 1 px between box and
 object while the camera turned; mouse click and E work; the box hides during a dialogue.
+
+## Two boxes at once (2026-12-23, night)
+
+- **The same box twice, changing from session to session.** The map streams. A place left behind and visited again gives
+  its prompts their server `Style` (Default) back, so Roblox drew its own box beside ours. The renderer now keeps the Style
+  Custom for as long as its box exists, and `InteriorDoorsClient` no longer remembers prompts as "done".
+- **"Talk" and "Interact" together, when a wild pet walks past an NPC.** ContextActions used `OneGlobally` and everything
+  else `OnePerButton`; Roblox showed both, both on E. All use `OnePerButton` now: only the nearest one shows.
+
+Checked in a playtest: three rounds of 12 NPCs and doors in every biome, prompts streamed back in 27 times, sampled eight
+times a second: never more than one box, never one of Roblox's. Not checked on a phone, with a gamepad or in the published game.

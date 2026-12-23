@@ -217,7 +217,8 @@ local function place(state: State)
 	local frame = if anchor:IsA("Attachment") then anchor.WorldCFrame else (anchor :: BasePart).CFrame
 	local at = camera:WorldToViewportPoint(frame:PointToWorldSpace(state.lift))
 	local offset = state.prompt.UIOffset
-	state.group.Visible = at.Z > 0
+	-- No box over a battle: whoever fights is not standing in front of anything.
+	state.group.Visible = at.Z > 0 and Players.LocalPlayer:GetAttribute("InBattle") ~= true
 	state.group.Position = UDim2.fromOffset(math.round(at.X + offset.X), math.round(at.Y + offset.Y))
 end
 
@@ -535,17 +536,34 @@ local function install(prompt: ProximityPrompt, state: State)
 			end
 		end)
 	)
-	-- The prompt left the world (respawn, target change, destroy): hide and release; ContextActions unmounts.
+	-- One box only (2026-12-23). A place that streams out and back in gives the prompt its server Style again (Default),
+	-- and Roblox then draws its own box beside this one. While this box is mounted the Style stays Custom.
+	local function own()
+		if prompt.Style == Enum.ProximityPromptStyle.Custom then
+			return
+		end
+		prompt.Style = Enum.ProximityPromptStyle.Custom
+		if state.shown and prompt.Enabled then -- Roblox's box is already up: only hiding the prompt takes it away
+			prompt.Enabled = false
+			prompt.Enabled = true
+		end
+	end
+	table.insert(conns, prompt:GetPropertyChangedSignal("Style"):Connect(own))
+	-- The prompt left the world (streamed out, respawn, target change, destroy): hide and release; ContextActions unmounts.
 	table.insert(
 		conns,
 		prompt.AncestryChanged:Connect(function()
-			if prompt.Parent == nil then
+			if not prompt:IsDescendantOf(Workspace) then
 				hide(state, true)
-			elseif state.shown then
+				return
+			end
+			own()
+			if state.shown then
 				state.anchor = adorneeOf(prompt)
 			end
 		end)
 	)
+	own()
 	table.insert(
 		conns,
 		prompt.Destroying:Connect(function()

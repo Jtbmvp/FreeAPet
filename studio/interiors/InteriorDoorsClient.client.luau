@@ -21,7 +21,7 @@ task.spawn(function()
 	end
 end)
 
-local mounted: { [ProximityPrompt]: boolean } = {}
+local shown: { [ProximityPrompt]: boolean } = {} -- on the screen now, whoever draws the box
 
 local function isOurs(inst: Instance): boolean
 	return inst:IsA("ProximityPrompt")
@@ -29,35 +29,35 @@ local function isOurs(inst: Instance): boolean
 		and inst:IsDescendantOf(workspace)
 end
 
+-- The renderer owns the Style from here on: it keeps it Custom while its box exists, also after the place streams
+-- out and back in, and removes the box when the prompt is destroyed. Mounting twice changes nothing.
 local function mount(prompt: ProximityPrompt)
-	if mounted[prompt] or not renderer then
+	if not renderer then
 		return
 	end
 	local ok, ready = pcall(renderer.Mount, prompt)
 	if ok and ready == true then
-		mounted[prompt] = true
 		prompt.Style = Enum.ProximityPromptStyle.Custom
-		prompt.Destroying:Connect(function()
-			mounted[prompt] = nil
-			pcall(renderer.Unmount, prompt)
-		end)
+		if shown[prompt] and prompt.Enabled then -- Roblox drew its box before ours was ready: show it again, as ours
+			prompt.Enabled = false
+			prompt.Enabled = true
+		end
 	else
 		pcall(renderer.Unmount, prompt)
 		prompt.Style = Enum.ProximityPromptStyle.Default
 	end
 end
 
--- Prompts stream in and out (StreamingEnabled), so mount whenever one is about to be shown.
+-- Prompts stream in and out (StreamingEnabled), so check again whenever one is shown.
 local ProximityPromptService = game:GetService("ProximityPromptService")
 ProximityPromptService.PromptShown:Connect(function(prompt)
-	if isOurs(prompt) and not mounted[prompt] and renderer then
+	shown[prompt] = true
+	if isOurs(prompt) then
 		mount(prompt)
-		-- The first Shown fired before the renderer was installed: re-show it once.
-		if mounted[prompt] then
-			prompt.Enabled = false
-			prompt.Enabled = true
-		end
 	end
+end)
+ProximityPromptService.PromptHidden:Connect(function(prompt)
+	shown[prompt] = nil
 end)
 
 -- Mount the ones already present / streamed in, so the very first Shown is ours.
