@@ -724,7 +724,7 @@
 -			Html.box(tag, { name = "Strike", pos = UDim2.new(0, 6, 0.5, -2), size = UDim2.new(1, -12, 0, 5), bg = "FF2A2A", r = 2, z = 10 }).Rotation = -8
  		end
  
-@@ -411,7 +515,311 @@
+@@ -411,7 +515,284 @@
  			end
  		end)
 -		return y + h + 22
@@ -799,29 +799,6 @@
 +		sticker(face, string.upper(rarity), 86, 44, 130, -9, Theme.Rarity[rarity] or RED_STICKER)
 +		Html.label(face, { text = species and species.displayName or "Pet", ts = 36, stroke = 10, color = "C9FFE2", x = 12, y = 344, w = 400, h = 46, z = 7 })
 +
-+		-- the pack's other contents circle the pet: every capsule, and the potion
-+		local ring = {}
-+		for i = 1, p.capsules + 1 do
-+			local potion = i > p.capsules
-+			local size = if potion then 78 else 50
-+			local item = picture(face, if potion then (p.potionIcon or "") else Html.Icons.capsule, 0, 0, size)
-+			item.Name = "Orbit"
-+			item.AnchorPoint = V2(0.5, 0.5)
-+			table.insert(ring, { gui = item, size = size, at = i / (p.capsules + 1) * math.pi * 2 })
-+		end
-+		local function circle(t)
-+			for _, r in ring do
-+				local angle = r.at + t * 0.55
-+				local depth = math.sin(angle) -- 1 = nearest
-+				local size = r.size * (0.82 + depth * 0.2)
-+				r.gui.Position = UDim2.fromOffset(HERO_X + math.cos(angle) * 176, 262 + depth * 46 + math.sin(t * 2 + r.at * 3) * 4)
-+				r.gui.Size = UDim2.fromOffset(size, size)
-+				r.gui.ZIndex = if depth > 0 then 5 else 3
-+				r.gui.ImageColor3 = Color3.new(1, 1, 1):Lerp(Color3.fromHex("5C8F86"), math.clamp(-depth, 0, 1))
-+			end
-+		end
-+		circle(0)
-+
 +		-- what you get
 +		Html.label(face, { name = "Title", text = p.name, ts = 54, stroke = 13, x = 420, y = 10, w = 440, h = 72, z = 7 })
 +		local tiles = {
@@ -895,18 +872,14 @@
 +		poke.Activated:Connect(strike)
 +		Juice.twinkle(over, 420, 330, { every = 0.4, spark = 34, color = "E4FFF1", z = 1, keepGoing = inView })
 +
-+		local clock, shown = 0, nil
-+		local step = RunService.RenderStepped:Connect(function(dt)
++		local shown = nil
++		local step = RunService.RenderStepped:Connect(function()
 +			local now = inView()
 +			if now ~= shown then
 +				shown = now
 +				if hero then
 +					hero:SetActive(now)
 +				end
-+			end
-+			if now and not Motion.Reduced then
-+				clock += dt
-+				circle(clock)
 +			end
 +		end)
 +		holderCard.Destroying:Once(function()
@@ -1037,7 +1010,7 @@
 +
  	function self:SetProducts(list)
  		for _, tw in loops do
-@@ -419,4 +827,7 @@
+@@ -419,4 +800,7 @@
  		end
  		table.clear(loops)
 +		if hero then
@@ -1045,7 +1018,7 @@
 +		end
  		for _, c in grid:GetChildren() do
  			if c:IsA("GuiObject") then
-@@ -430,5 +841,11 @@
+@@ -430,5 +814,11 @@
  			self._bundleTimer = nil
  		end
 -		-- the Daily Bundle goes first
@@ -1058,7 +1031,7 @@
 +		end
  		for _, p in list do
  			if p.group == "bundle" and type(p.bundle) == "table" then
-@@ -438,6 +855,6 @@
+@@ -438,6 +828,6 @@
  		end
  		for _, p in list do
 -			if p.group == "bundle" then
@@ -1067,7 +1040,7 @@
 +				continue -- drawn before and after the ordinary rows
  			end
  			-- only approved Robux products (the Server Luck potions) are shown
-@@ -450,19 +867,22 @@
+@@ -450,19 +840,22 @@
  			end
  			-- an ordinary product row (Pet Capsule)
 -			local h = 190
@@ -1099,14 +1072,14 @@
 +			y += h + 26
  		end
  		if #luck > 0 then
-@@ -481,5 +901,5 @@
+@@ -481,5 +874,5 @@
  			mark2.ImageTransparency = 0.85
  			mark2.Rotation = -20
 -			Html.label(face, { text = "Server Luck", ts = 50, stroke = 11, x = 0, y = 8, w = ROW_W, h = 60, z = 3 })
 +			title(face, "Server Luck")
  			local clover = Html.icon(face, "luckClover", { x = 26, y = 36, w = 236, h = 236, z = 3 })
  			keep(Html.bob(clover, 2.2, 8))
-@@ -518,10 +938,24 @@
+@@ -518,10 +911,24 @@
  			buyPlate(face, {
  				name = "Buy_" .. offer.id, x = 766, y = 186, w = 250, h = 84,
 -				text = if atTop then `+{offer.minutes or 30}m · R$ {offer.robux}` else `R$ {offer.robux}`, ts = 40,
@@ -1114,8 +1087,7 @@
  			}, offer.id, offer.enabled == true)
 -			y += h + 22
 +			y += h + 26
- 		end
--		grid.Size = UDim2.fromOffset(ROW_W, math.max(0, y - 22))
++		end
 +		for _, p in list do
 +			if p.group == "vip" then
 +				y = renderVip(p, y, order)
@@ -1124,7 +1096,8 @@
 +				y = renderPotions(p, y, order)
 +				order += 1
 +			end
-+		end
+ 		end
+-		grid.Size = UDim2.fromOffset(ROW_W, math.max(0, y - 22))
 +		grid.Size = UDim2.fromOffset(ROW_W, math.max(0, y - 26))
  		self._animate = false
 +		if hero and not hero.Frame.Parent then -- the pack is no longer offered
