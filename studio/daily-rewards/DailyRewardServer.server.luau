@@ -104,8 +104,7 @@ end
 local function grant(player: Player, data: any, wheel: any, prize: any): any
 	local given = {}
 	if prize.cash then
-		PlayerState.AddCash(player, prize.cash)
-		given.cash = prize.cash
+		given.cash = PlayerState.EarnCash(player, prize.cash)
 	end
 	if prize.capsules then
 		data.capsules = math.clamp((data.capsules or 0) + prize.capsules, 0, 2147483647)

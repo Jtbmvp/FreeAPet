@@ -2,6 +2,7 @@
 -- ServerScriptService.TravelerShop (ModuleScript, 2026-12-15): server side of the shared capsule shop.
 -- NPC scripts call Open(player, root) after their own checks; the shop session remembers which NPC
 -- opened it, and every purchase is re-checked here (session age, distance, battle, unlock, cash, save).
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -13,6 +14,7 @@ local Services = ServerScriptService:WaitForChild("Server"):WaitForChild("Servic
 local PlayerData = require(Services.PlayerDataService)
 local PlayerState = require(Services.PlayerStateService)
 local Guard = require(Services.PlayerMutationGuard)
+local RobuxShop = require(ReplicatedStorage.Shared.Config.RobuxShop)
 
 local Remotes = Folder:WaitForChild("Remotes")
 local OpenRemote = Remotes:WaitForChild("Open") :: RemoteEvent -- server -> client { view, anchor }
@@ -79,8 +81,9 @@ local function near(player: Player, root: BasePart): boolean
 	return humanoid ~= nil and humanoid.Health > 0 and hrp ~= nil and (hrp.Position - root.Position).Magnitude <= D.SHOP_DISTANCE
 end
 
-local function buy(player: Player, itemId: unknown)
-	if typeof(itemId) ~= "string" or #itemId > 32 then
+-- currency: nil = Cash, "Robux" = open Roblox's prompt after the same checks (RobuxShopService grants the receipt)
+local function buy(player: Player, itemId: unknown, currency: unknown)
+	if typeof(itemId) ~= "string" or #itemId > 32 or (currency ~= nil and currency ~= "Robux") then
 		return { ok = false, msg = "Invalid item." }
 	end
 	local now = os.clock()
@@ -109,6 +112,14 @@ local function buy(player: Player, itemId: unknown)
 	end
 	if Guard.IsBusy(player) then
 		return { ok = false, msg = "Your save is busy, try again in a second." }
+	end
+	if currency == "Robux" then
+		local product = RobuxShop.capsules[item.id]
+		if not product or product.productId == 0 then
+			return { ok = false, msg = "Not for sale with Robux yet.", view = M.View(data) }
+		end
+		MarketplaceService:PromptProductPurchase(player, product.productId)
+		return { ok = true, robux = true, msg = "", view = M.View(data) }
 	end
 	if not PlayerState.TrySpend(player, item.price) then
 		return { ok = false, msg = "Not enough Cash.", view = M.View(data) }

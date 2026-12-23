@@ -108,8 +108,7 @@ RequestRemote.OnServerEvent:Connect(function(player: Player, action: unknown)
 		local given = nil
 		if not t.rewarded and now - began >= MIN_SECONDS and not Guard.IsBusy(player) then
 			t.rewarded = true
-			PlayerState.AddCash(player, REWARD)
-			given = REWARD
+			given = PlayerState.EarnCash(player, REWARD)
 		end
 		PlayerData.SaveNow(player)
 		pushState(player, given)

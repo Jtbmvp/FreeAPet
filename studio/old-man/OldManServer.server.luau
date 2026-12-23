@@ -205,11 +205,11 @@ local function onAction(player: Player, id: unknown)
 		end
 		local entry = data[QuestData.SAVE_KEY][D.QUEST_ID]
 		entry.state, entry.claimedAt = "done", os.time()
-		PlayerState.AddCash(player, D.REWARD.cash)
+		local earned = PlayerState.EarnCash(player, D.REWARD.cash)
 		data.capsules = math.clamp((data.capsules or 0) + D.REWARD.capsules, 0, 2147483647)
 		PlayerData.SaveNow(player)
 		player:SetAttribute(D.HELPED_ATTR, true)
-		notify(player, `Quest complete! +${D.REWARD.cash} and {D.REWARD.capsules} Pet Capsules.`, "success")
+		notify(player, `Quest complete! +${earned} and {D.REWARD.capsules} Pet Capsules.`, "success")
 		pushQuests(player)
 		sendMenu(player, data, LINES.thanks)
 	elseif stage ~= "done" then
