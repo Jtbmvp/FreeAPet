@@ -115,9 +115,9 @@ other three guardians in Play (simulated only), damage preview against the hit, 
 
 ## For the owner to know
 
-**While Phase 18 is off in the published game** (`Phase18Flags`), players do not get the four merchants or the four new quests, so their
-prices, chances and quest Cash do not apply. The old Traveler's Shop stays, with capsules at 150-400 Cash, far below the new
-2,500-14,000. The campaign simulated here had the new quests and prices.
+**Phase 18 goes on with these numbers.** The owner approved it for players on 2026-12-23: all seven `Phase18Flags` are `true`, so the four
+merchants (with these prices and chances), the four new quests, their battles and interiors arrive with the same publish, and the old Traveler's
+Shop (capsules at 150-400 Cash) stops selling. Undo: `runtime = false`, publish.
 
 1. **Passive income is far lower than today**, on purpose: about 50 times over the simulated campaign, 48 times for a level 1 Common and
    up to 385 times for a level 30 Kingdom Ancient. Until now combat paid nothing and passive paid almost everything.
