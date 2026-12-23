@@ -424,7 +424,15 @@
 +local UserInputService = game:GetService("UserInputService")
  local Core = script.Parent.Parent.Core
  local Theme = require(Core.Theme)
-@@ -23,8 +25,37 @@
+@@ -9,4 +11,7 @@
+ local Signal = require(Core.Signal)
+ local Portrait = require(script.Parent.Parent.Parent.UI.PetPortrait)
++local Juice = require(Core.Juice)
++local PetStage = require(Core.PetStage)
++local RunService = game:GetService("RunService")
+ 
+ local C, G = Theme.Colors, Theme.Grad
+@@ -23,8 +28,37 @@
  }
  
 +-- Restyle (2026-12-23): rounded glossy banners, stickers, shine. Html.corner keeps the HUD's corners at 6 px;
@@ -463,7 +471,7 @@
 +	local self = Html.panel(stage, { name = "Shop", x = 410, y = 100, w = 1100, h = 880, grad = G.Red, icon = "shop", title = "Shop" })
  	self.BuyRequested, self.RedeemRequested = Signal.new(), Signal.new()
  	self.RefreshRequested = Signal.new() -- the Daily Bundle's day turned
-@@ -33,5 +64,33 @@
+@@ -33,5 +67,33 @@
  		text = "# Codes ↓", ts = 26, stroke = 6, press = 3, hitY = 31, z = 3,
  	})
 -	local close = Html.closeX(self.Header, { x = 994, y = 10 })
@@ -498,21 +506,21 @@
 +	}), 16, 5)
  	close.Activated:Connect(function()
  		self.CloseRequested:Fire()
-@@ -166,5 +225,5 @@
+@@ -166,5 +228,5 @@
  		jump.Root.Visible = self._legacyVisible
  		-- Without the old sections the Store is one row of cards: fit the window to it.
 -		self.Root.Size = UDim2.fromOffset(1100, if self._legacyVisible then 880 else 670)
 +		self.Root.Size = UDim2.fromOffset(1100, if self._legacyVisible then 880 else 840)
  		if not self._legacyVisible then
  			self:SetCodesEnabled(false)
-@@ -205,5 +264,5 @@
+@@ -205,5 +267,5 @@
  	end)
  
 -	-- Products (Chefe 2026-12-11, Stud UI Pack video): full-width row cards, studded gradient faces with
 +	-- Products (Chefe 2026-12-11, Stud UI Pack video; restyled 2026-12-23): full-width banners, studded gradient faces with
  	-- gloss + a passing shine, a big floating icon on the left and chunky price plates that buy directly.
  	-- Potions (p.group == "luck") are gathered into one "Server Luck" card: clover, X1 -> X2, three times.
-@@ -216,22 +275,25 @@
+@@ -216,22 +278,25 @@
  		return tw
  	end
 +	local CARD_R, CARD_B = 20, 6
@@ -545,7 +553,7 @@
 +				Motion.tween(sc, 0.15, { Scale = 1.01 }, "Quad")
  			end)
  			face.MouseLeave:Connect(function()
-@@ -247,10 +309,13 @@
+@@ -247,10 +312,13 @@
  		return f, face, clip
  	end
 +	local GREEN = { "8BF25C", "16A62F" }
@@ -563,7 +571,7 @@
 +		topGloss(plate.Clip, 0.4, 9)
  		plate:SetEnabled(enabled)
  		plate.Activated:Connect(function()
-@@ -261,4 +326,35 @@
+@@ -261,4 +329,35 @@
  		return plate
  	end
 +	-- a rounded picture tile
@@ -599,7 +607,7 @@
 +	local RED_STICKER, YELLOW_STICKER = { "FF7A5C", "E01B24" }, { "FFF36B", "FFB000" }
  
  	-- Daily Bundle (Chefe 2026-12-11): laid out exactly like the Stud UI Pack's "Exclusive [NAME] Crate!" card:
-@@ -283,7 +379,4 @@
+@@ -283,7 +382,4 @@
  		Kingdom = "rbxassetid://95408218484554", -- purple (Forgotten Kingdom)
  	}
 -	-- purple face + a shaded gift behind the box, like the pack's "Limited Starter Pack" card (Chefe 2026-12-11)
@@ -607,7 +615,7 @@
 -
  	local RAINBOW = ColorSequence.new({
  		ColorSequenceKeypoint.new(0, Color3.fromHex("FF4D5E")),
-@@ -295,4 +388,13 @@
+@@ -295,4 +391,13 @@
  		ColorSequenceKeypoint.new(1, Color3.fromHex("D05CFF")),
  	})
 +	-- the first card of the list: a rainbow outline that breathes
@@ -621,14 +629,14 @@
 +	end
  	-- an amount on a plate: optional Robux icon (once uploaded) + number, and a small line below
  	local function plateText(plate, big: string, small: string, robux: boolean?)
-@@ -302,5 +404,5 @@
+@@ -302,5 +407,5 @@
  			Html.label(host, { name = "Big", text = big, ts = 40, stroke = 9, pos = UDim2.new(0.5, -36, 0, 4), w = 130, h = 46, ax = "Left", z = 8 })
  		else
 -			Html.label(host, { name = "Big", text = if robux then "R$ " .. big else big, ts = 38, stroke = 9, pos = UDim2.new(0, 0, 0, 4), size = UDim2.new(1, 0, 0, 46), z = 8 })
 +			Html.label(host, { name = "Big", text = if robux then RBX .. big else big, ts = 38, stroke = 9, pos = UDim2.new(0, 0, 0, 4), size = UDim2.new(1, 0, 0, 46), z = 8 })
  		end
  		Html.label(host, { name = "Small", text = small, ts = 20, stroke = 5, pos = UDim2.new(0, 0, 0, 46), size = UDim2.new(1, 0, 0, 24), z = 8 })
-@@ -308,12 +410,14 @@
+@@ -308,12 +413,14 @@
  	local function renderBundle(p, y, order)
  		local b = p.bundle
 -		local h = 330
@@ -648,14 +656,14 @@
 +			featured(holderCard, h)
  		end
  		local back = card:FindFirstChild("Clip") or card
-@@ -322,5 +426,5 @@
+@@ -322,5 +429,5 @@
  		Html.make("ImageLabel", back, {
  			Name = "CrateShadow", Image = BUNDLE_BOX[shadowSpecies and shadowSpecies.biome or ""] or BUNDLE_BOX.Kingdom,
 -			ImageColor3 = Color3.fromHex("0B5C35"), ImageTransparency = 0.4, BackgroundTransparency = 1,
 +			ImageColor3 = INK, ImageTransparency = 0.72, BackgroundTransparency = 1,
  			ScaleType = Enum.ScaleType.Fit, Position = UDim2.fromOffset(-50, 70), Size = UDim2.fromOffset(370, 370), Rotation = -10, ZIndex = 2,
  		})
-@@ -330,10 +434,11 @@
+@@ -330,10 +437,11 @@
  		local art = Html.make("ImageLabel", card, {
  			Name = "BundleBox", Image = BUNDLE_BOX[species and species.biome or ""] or BUNDLE_BOX.Kingdom, ScaleType = Enum.ScaleType.Fit,
 -			BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 52), Size = UDim2.fromOffset(276, 284), ZIndex = 3,
@@ -670,7 +678,7 @@
 +		title(card, "Daily Bundle")
  
  		-- the tiles: amount on top (green), icon, name below
-@@ -354,7 +459,8 @@
+@@ -354,7 +462,8 @@
  		for i, t in tiles do
  			local tx = 392 + (i - 1) * 158
 -			local tile = Html.box(card, { name = "Tile" .. i, x = tx, y = 92, w = 142, h = 136, grad = t.grad, r = 6, b = 4, z = 3 })
@@ -682,7 +690,7 @@
 +			end
  			if t.pet then
  				local mini = Portrait.New(t.speciesId or b.speciesId, false)
-@@ -370,16 +476,16 @@
+@@ -370,16 +479,16 @@
  			end
  			Html.label(tile, { text = t.name, ts = 22, stroke = 6, x = 2, y = 100, w = 138, h = 30, z = 5 })
 -			local top = Html.label(card, { text = t.top, ts = 28, stroke = 7, x = tx - 8, y = 66, w = 158, h = 34, z = 6 })
@@ -706,7 +714,7 @@
 +		local buy = buyPlate(card, { name = "Buy_DailyBundle", x = 710, y = 250, w = 300, h = 78, text = "" }, p.id, p.enabled == true)
  		if b.bought then
  			plateText(buy, "OWNED", "Back tomorrow", false)
-@@ -387,9 +493,4 @@
+@@ -387,9 +496,4 @@
  			-- the price shows even before the product exists; the plate only buys once it does
  			plateText(buy, tostring(b.robux), "1 Bundle", true)
 -			-- the struck-out "full value" price, like the pack's red crossed price
@@ -716,52 +724,205 @@
 -			Html.box(tag, { name = "Strike", pos = UDim2.new(0, 6, 0.5, -2), size = UDim2.new(1, -12, 0, 5), bg = "FF2A2A", r = 2, z = 10 }).Rotation = -8
  		end
  
-@@ -411,6 +512,158 @@
+@@ -411,7 +515,312 @@
  			end
  		end)
 -		return y + h + 22
 +		return y + h + 26
 +	end
 +
-+	-- Starter Pack (2026-12-23): once per account; the server stops listing it after the purchase
++	-- Starter Pack (2026-12-23): once per account; the server stops listing it after the purchase.
++	-- The pet itself is the show: its live model idles on a glowing stand with the pack's own capsules and potion
++	-- circling it, and now and then (or when tapped) it plays its real attack and the slash crosses the card.
++	local HERO_X, HERO_Y = 212, 196
++	local hero = nil -- the PetStage survives a rebuild of the list, so the model is cloned once
++	local function slash(over, y, rot, delay)
++		for _, s in { { 110, "38FF9C", 0.25 }, { 26, "FFFFFF", 0 } } do
++			local streak = Html.make("Frame", over, {
++				Name = "Slash", AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromOffset(600, y), Size = UDim2.fromOffset(1250, s[1]),
++				Rotation = rot, BackgroundColor3 = Color3.fromHex(s[2]), BackgroundTransparency = 0, ZIndex = 2,
++			})
++			round(streak, s[1] / 2)
++			local g = Instance.new("UIGradient")
++			g.Transparency = NumberSequence.new({
++				NumberSequenceKeypoint.new(0, 1),
++				NumberSequenceKeypoint.new(0.15, 1),
++				NumberSequenceKeypoint.new(0.62, s[3]),
++				NumberSequenceKeypoint.new(0.75, 1),
++				NumberSequenceKeypoint.new(1, 1),
++			})
++			g.Offset = V2(-0.7, 0)
++			g.Parent = streak
++			local tw = TweenService:Create(g, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, delay), { Offset = V2(0.75, 0) })
++			tw.Completed:Once(function()
++				streak:Destroy()
++			end)
++			tw:Play()
++		end
++	end
 +	local function renderStarter(p, y, order)
-+		local h = 372
-+		local holderCard, face = shell("StarterPack", y, h, "CF7BFF", "5F1BC8", order)
++		local h = 404
++		local holderCard, face, clip = shell("StarterPack", y, h, "35E08F", "3A0E9C", order)
 +		if order == 0 then
 +			featured(holderCard, h)
 +		end
-+		title(face, p.name)
-+		keep(Html.bob(picture(face, BUNDLE_BOX.Kingdom, 34, 70, 232), 2.6, 7))
-+		Html.label(face, { text = "WELCOME GIFT", ts = 28, stroke = 8, color = C.Gold, x = 16, y = 308, w = 268, h = 38, z = 4 })
-+		sign(face, "=", 326, 170, 100)
++		face:FindFirstChildOfClass("UIGradient").Color = ColorSequence.new({
++			ColorSequenceKeypoint.new(0, Color3.fromHex("49F5A5")),
++			ColorSequenceKeypoint.new(0.3, Color3.fromHex("12A884")),
++			ColorSequenceKeypoint.new(0.62, Color3.fromHex("6A2BE0")),
++			ColorSequenceKeypoint.new(1, Color3.fromHex("3A0E9C")),
++		})
 +		local species = SpeciesConfig[p.speciesId]
++		local rarity = species and species.rarity or "Epic"
++
++		-- the stand
++		keep(Motion.spin(Juice.image(clip, "fx_rays", { name = "Rays", pos = UDim2.fromOffset(HERO_X - 6, HERO_Y - 6), w = 760, color = "D6FFE9", alpha = 0.42, z = 1 }), 22))
++		local glow = Juice.image(clip, "fx_glow", { name = "HeroGlow", pos = UDim2.fromOffset(HERO_X - 6, HERO_Y - 6), w = 470, color = "B4FFD8", alpha = 0.85, z = 2 })
++		keep(Motion.loop(glow, { ImageTransparency = 0.5 }, 1.3))
++		Juice.image(face, "fx_glow", { name = "Ground", pos = UDim2.fromOffset(HERO_X, 312), size = UDim2.fromOffset(330, 80), color = "06281F", alpha = 0.75, z = 2 })
++		Juice.image(face, "fx_ring", { name = "Ring", pos = UDim2.fromOffset(HERO_X, 308), size = UDim2.fromOffset(350, 92), color = "9BFFCF", alpha = 0.95, z = 2 })
++
++		-- the pet
++		if PetStage.CanAnimate(p.speciesId) then
++			if not hero then
++				hero = PetStage.new(face, { name = "Hero", pos = UDim2.fromOffset(HERO_X - 175, 22), size = UDim2.fromOffset(350, 312), aspect = 350 / 312, z = 4, priority = true })
++				hero.OnBuilt = function()
++					hero.distance *= 1.08 -- room for the attack
++					hero:_aim(0)
++				end
++			end
++			hero.Frame.Parent = face
++			hero:Set(p.speciesId)
++		else
++			local still = Portrait.New(p.speciesId, false)
++			still.Position, still.Size, still.ZIndex, still.Parent = UDim2.fromOffset(HERO_X - 150, 30), UDim2.fromOffset(300, 300), 4, face
++		end
++		sticker(face, string.upper(rarity), 86, 44, 130, -9, Theme.Rarity[rarity] or RED_STICKER)
++		Html.label(face, { text = species and species.displayName or "Pet", ts = 36, stroke = 10, color = "C9FFE2", x = 12, y = 344, w = 400, h = 46, z = 7 })
++
++		-- the pack's other contents circle the pet: every capsule, and the potion
++		local ring = {}
++		for i = 1, p.capsules + 1 do
++			local potion = i > p.capsules
++			local size = if potion then 78 else 50
++			local item = picture(face, if potion then (p.potionIcon or "") else Html.Icons.capsule, 0, 0, size)
++			item.Name = "Orbit"
++			item.AnchorPoint = V2(0.5, 0.5)
++			table.insert(ring, { gui = item, size = size, at = i / (p.capsules + 1) * math.pi * 2 })
++		end
++		local function circle(t)
++			for _, r in ring do
++				local angle = r.at + t * 0.55
++				local depth = math.sin(angle) -- 1 = nearest
++				local size = r.size * (0.82 + depth * 0.2)
++				r.gui.Position = UDim2.fromOffset(HERO_X + math.cos(angle) * 176, 262 + depth * 46 + math.sin(t * 2 + r.at * 3) * 4)
++				r.gui.Size = UDim2.fromOffset(size, size)
++				r.gui.ZIndex = if depth > 0 then 5 else 3
++				r.gui.ImageColor3 = Color3.new(1, 1, 1):Lerp(Color3.fromHex("5C8F86"), math.clamp(-depth, 0, 1))
++			end
++		end
++		circle(0)
++
++		-- what you get
++		Html.label(face, { name = "Title", text = p.name, ts = 54, stroke = 13, x = 420, y = 10, w = 440, h = 72, z = 7 })
 +		local tiles = {
 +			{ top = "X1", name = species and species.displayName or "Pet", grad = { "8DF0A2", "1E9E57" }, pet = true },
 +			{ top = "X" .. p.capsules, name = "Basic Capsules", grad = { "9FE8FF", "2F7FE0" }, image = Html.Icons.capsule },
 +			{ top = "30m", name = "2x XP Potion", grad = { "FFB3F6", "D02BD9" }, image = p.potionIcon },
 +		}
++		local bumps = {}
 +		for i, t in tiles do
-+			local tx = 388 + (i - 1) * 216
-+			local box = tile(face, { name = "Tile" .. i, x = tx, y = 90, w = 170, h = 150, grad = t.grad })
++			local cx = 514 + (i - 1) * 206
++			local box = tile(face, { name = "Tile" .. i, x = cx, y = 169, w = 164, h = 150, grad = t.grad })
++			box.AnchorPoint = V2(0.5, 0.5)
 +			if t.pet then
 +				local mini = Portrait.New(p.speciesId, false)
-+				mini.Position, mini.Size, mini.ZIndex, mini.Parent = UDim2.fromOffset(20, 6), UDim2.fromOffset(130, 108), 4, box
-+				keep(Html.bob(mini, 1.8, 5))
++				mini.Position, mini.Size, mini.ZIndex, mini.Parent = UDim2.fromOffset(17, 6), UDim2.fromOffset(130, 108), 4, box
 +			else
-+				picture(box, t.image or "", 32, 6, 106)
++				picture(box, t.image or "", 29, 6, 106)
 +			end
-+			Html.label(box, { text = t.top, ts = 34, stroke = 9, x = 4, y = 104, w = 162, h = 42, z = 5 })
-+			Html.label(face, { text = t.name, ts = 21, stroke = 6, x = tx - 22, y = 242, w = 214, h = 30, z = 4 })
++			Html.label(box, { text = t.top, ts = 34, stroke = 9, x = 4, y = 104, w = 156, h = 42, z = 5 })
++			Html.label(face, { text = t.name, ts = 21, stroke = 6, x = cx - 104, y = 248, w = 208, h = 30, z = 4 })
 +			if i > 1 then
-+				sign(face, "+", tx - 23, 162)
++				sign(face, "+", cx - 103, 166)
++			end
++			local sc = Html.make("UIScale", box)
++			table.insert(bumps, sc)
++			-- the first time, each tile is thrown out by the pet
++			if self._animate and not Motion.Reduced then
++				local home = box.Position
++				box.Position, sc.Scale = UDim2.fromOffset(HERO_X, HERO_Y), 0
++				local wait = 0.45 + i * 0.13
++				Motion.tween(box, 0.5, { Position = home }, "Quart", wait)
++				Motion.tween(sc, 0.5, { Scale = 1 }, "Back", wait)
 +			end
 +		end
-+		buyPlate(face, { x = 604, y = 280, w = 386, h = 70, text = RBX .. p.robux, ts = 42 }, p.id, p.enabled == true)
-+		Html.label(face, { text = "Once per account", ts = 24, stroke = 6, x = 372, y = 298, w = 226, h = 32, z = 4 })
-+		sticker(face, "VALUE!", 930, 48, 150, 9, RED_STICKER)
-+		return y + h + 26
-+	end
++		buyPlate(face, { x = 646, y = 300, w = 360, h = 76, text = RBX .. p.robux, ts = 46 }, p.id, p.enabled == true)
++		Html.label(face, { text = "Once per account", ts = 24, stroke = 6, x = 416, y = 322, w = 212, h = 32, z = 4 })
++		sticker(face, "VALUE!", 934, 46, 146, 9, RED_STICKER)
 +
++		-- the attack
++		local over = Html.make("Frame", face, { Name = "Over", Position = UDim2.fromOffset(CARD_B, CARD_B), Size = UDim2.fromOffset(ROW_W - 2 * CARD_B, h - 2 * CARD_B), ClipsDescendants = true, ZIndex = 8 })
++		local function inView()
++			local top, card = self._scroll.AbsolutePosition.Y, holderCard.AbsolutePosition.Y
++			return self.Root.Visible and card + holderCard.AbsoluteSize.Y > top and card < top + self._scroll.AbsoluteWindowSize.Y
++		end
++		local busy = false
++		local function strike()
++			if busy or Motion.Reduced or not inView() then
++				return
++			end
++			busy = true
++			if hero then
++				hero:PlayOnce("Attack_EmeraldSlice")
++			end
++			task.wait(0.5)
++			if holderCard.Parent then
++				slash(over, 150, -13, 0)
++				slash(over, 210, 10, 0.13)
++				task.wait(0.14)
++				Juice.burst(over, UDim2.fromOffset(HERO_X + 60, HERO_Y), { count = 9, color = "B4FFD8", radius = 220, spark = 44, z = 3 })
++				for i, sc in bumps do
++					task.delay(i * 0.07, function()
++						Motion.bump(sc, 1.13, 0.4)
++						Juice.burst(over, UDim2.fromOffset(508 + (i - 1) * 206, 163), { count = 7, color = "FFF6A0", radius = 120, spark = 30, z = 3 })
++					end)
++				end
++			end
++			task.wait(1)
++			busy = false
++		end
++		local poke = Html.make("TextButton", face, { Name = "Poke", Text = "", AutoButtonColor = false, Selectable = false, Position = UDim2.fromOffset(20, 20), Size = UDim2.fromOffset(384, 320), ZIndex = 6 })
++		poke.Activated:Connect(strike)
++		Juice.twinkle(over, 420, 330, { every = 0.4, spark = 34, color = "E4FFF1", z = 1, keepGoing = inView })
++
++		local clock, shown = 0, nil
++		local step = RunService.RenderStepped:Connect(function(dt)
++			local now = inView()
++			if now ~= shown then
++				shown = now
++				if hero then
++					hero:SetActive(now)
++				end
++			end
++			if now and not Motion.Reduced then
++				clock += dt
++				circle(clock)
++			end
++		end)
++		holderCard.Destroying:Once(function()
++			step:Disconnect()
++		end)
++		task.spawn(function()
++			task.wait(if self._animate then 1.7 else 5)
++			while holderCard.Parent do
++				strike()
++				task.wait(7 + math.random() * 3)
++			end
++		end)
++		return y + h + 26
+ 	end
+ 
 +	local SHORT = { ["30 min"] = "30m", ["1 h"] = "1h", ["90 min"] = "90m", ["Lifetime"] = "∞" }
 +	-- One card per 2x potion: the four versions side by side, each with its own price plate
 +	local function renderPotions(p, y, order)
@@ -845,7 +1006,7 @@
 +			end
 +		end
 +		GuiService.SelectedObject = again or first
- 	end
++	end
 +	local context = Instance.new("InputContext")
 +	context.Name = "ShopInput"
 +	context.Enabled = false
@@ -874,9 +1035,18 @@
 +			end
 +		end
 +	end)
- 
++
  	function self:SetProducts(list)
-@@ -430,5 +683,11 @@
+ 		for _, tw in loops do
+@@ -419,4 +828,7 @@
+ 		end
+ 		table.clear(loops)
++		if hero then
++			hero.Frame.Parent = nil
++		end
+ 		for _, c in grid:GetChildren() do
+ 			if c:IsA("GuiObject") then
+@@ -430,5 +842,11 @@
  			self._bundleTimer = nil
  		end
 -		-- the Daily Bundle goes first
@@ -889,7 +1059,7 @@
 +		end
  		for _, p in list do
  			if p.group == "bundle" and type(p.bundle) == "table" then
-@@ -438,6 +697,6 @@
+@@ -438,6 +856,6 @@
  		end
  		for _, p in list do
 -			if p.group == "bundle" then
@@ -898,7 +1068,7 @@
 +				continue -- drawn before and after the ordinary rows
  			end
  			-- only approved Robux products (the Server Luck potions) are shown
-@@ -450,19 +709,22 @@
+@@ -450,19 +868,22 @@
  			end
  			-- an ordinary product row (Pet Capsule)
 -			local h = 190
@@ -930,14 +1100,14 @@
 +			y += h + 26
  		end
  		if #luck > 0 then
-@@ -481,5 +743,5 @@
+@@ -481,5 +902,5 @@
  			mark2.ImageTransparency = 0.85
  			mark2.Rotation = -20
 -			Html.label(face, { text = "Server Luck", ts = 50, stroke = 11, x = 0, y = 8, w = ROW_W, h = 60, z = 3 })
 +			title(face, "Server Luck")
  			local clover = Html.icon(face, "luckClover", { x = 26, y = 36, w = 236, h = 236, z = 3 })
  			keep(Html.bob(clover, 2.2, 8))
-@@ -518,10 +780,20 @@
+@@ -518,10 +939,24 @@
  			buyPlate(face, {
  				name = "Buy_" .. offer.id, x = 766, y = 186, w = 250, h = 84,
 -				text = if atTop then `+{offer.minutes or 30}m · R$ {offer.robux}` else `R$ {offer.robux}`, ts = 40,
@@ -945,7 +1115,8 @@
  			}, offer.id, offer.enabled == true)
 -			y += h + 22
 +			y += h + 26
-+		end
+ 		end
+-		grid.Size = UDim2.fromOffset(ROW_W, math.max(0, y - 22))
 +		for _, p in list do
 +			if p.group == "vip" then
 +				y = renderVip(p, y, order)
@@ -954,10 +1125,13 @@
 +				y = renderPotions(p, y, order)
 +				order += 1
 +			end
- 		end
--		grid.Size = UDim2.fromOffset(ROW_W, math.max(0, y - 22))
++		end
 +		grid.Size = UDim2.fromOffset(ROW_W, math.max(0, y - 26))
  		self._animate = false
++		if hero and not hero.Frame.Parent then -- the pack is no longer offered
++			hero:Destroy()
++			hero = nil
++		end
 +		self:_focus()
  	end
  	return self

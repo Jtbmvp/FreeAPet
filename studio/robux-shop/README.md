@@ -35,7 +35,7 @@ The four passes are **off sale**: put them on sale when the game with this code 
 Starter Pack 3750349099 (99). Capsules: Quick 3750349102 (15), Timer 3750349104 (25), Last Chance 3750349106 (25),
 Nature 3750349110, Desert 3750349115, Frost 3750349120, Royal 3750349122 (49 each).
 
-Pictures: `assets/shop-icons/` (not uploaded yet). While `icon` is `""` in RobuxShop, the icon pack's picture is used.
+Pictures: `assets/shop-icons/` are not uploaded, by the owner's choice (2026-12-23). While `icon` is `""` in RobuxShop, the icon pack's picture is used.
 
 ## Rules
 
@@ -63,3 +63,12 @@ Only `ShopPanel` changed, plus one field (`minutes`) that `DesignHud` passes to 
 - The Daily Bundle lost its struck-out price. Its countdown stays: it is the real time to the next bundle.
 - Shine and pulses stop with the player's Reduced Motion setting. A gamepad starts on the first buy button; B closes.
 - Robux prices use Roblox's own Robux symbol (`utf8.char(0xE002)`).
+
+### Starter Pack card
+
+![The Emerald Mantis attacks](starter-pack-attack.jpg)
+
+No box: the pack's own Emerald Mantis stands on a glowing stand, alive (`PetStage`, its real Idle clip), with the ten
+capsules and the potion circling it. When the Shop opens, it throws the three tiles into place. Every 7 to 10 seconds, or
+when tapped, it plays its real `Attack_EmeraldSlice` and the slash crosses the card. Built only from pictures and models
+already in the game; everything pauses when the card is out of view and stays still with Reduced Motion.
