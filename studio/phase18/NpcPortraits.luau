@@ -5,18 +5,18 @@
 local Portraits = {}
 
 Portraits.Images = {
-	["Fisherman"] = "",
-	["Thirsty Man"] = "",
-	["Ice Fisherman"] = "",
-	["Old Man"] = "",
-	["GnomBert"] = "",
-	["Zahir"] = "",
-	["Mori"] = "",
-	["Sebastian"] = "",
-	["Bram"] = "",
-	["Old Mummy"] = "",
-	["Mr. Frost"] = "",
-	["Sir Gareth"] = "",
+	["Fisherman"] = "rbxassetid://125024459274138",
+	["Thirsty Man"] = "rbxassetid://124322953598255",
+	["Ice Fisherman"] = "rbxassetid://104681987803664",
+	["Old Man"] = "rbxassetid://71330086376724",
+	["GnomBert"] = "rbxassetid://134065327099518",
+	["Zahir"] = "rbxassetid://115647118772754",
+	["Mori"] = "rbxassetid://132890022300709",
+	["Sebastian"] = "rbxassetid://127714445436375",
+	["Bram"] = "rbxassetid://138344364190946",
+	["Old Mummy"] = "rbxassetid://88777647200551",
+	["Mr. Frost"] = "rbxassetid://106479600028305",
+	["Sir Gareth"] = "rbxassetid://117498757317572",
 } :: { [string]: string }
 
 -- Model names in Workspace that differ from the NPC's name.

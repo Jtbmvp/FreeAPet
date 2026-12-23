@@ -10,7 +10,7 @@ Four NPC quests with real battles, four merchants with physical shops, quest car
 | StarterPlayer.StarterPlayerScripts.ClientBoot | ClientBoot.client.luau |
 | StarterPlayer.StarterPlayerScripts.MerchantIdle | MerchantIdle.client.luau |
 | ReplicatedStorage.MerchantPoses (a copy also stays in Server.Phase18) | MerchantPoses.luau |
-| ReplicatedStorage.NpcPortraits (PNGs in npc-portraits/, not uploaded yet) | NpcPortraits.luau |
+| ReplicatedStorage.NpcPortraits (PNGs in npc-portraits/) | NpcPortraits.luau |
 | ReplicatedStorage.Shared.Audio, StarterPlayerScripts.AudioBoot | ../audio |
 | ServerStorage.Phase18_Staging, Phase10_Staging: tests and tools only | ../../tests/phase18, ../../tests/audio, LivePatches, ShopModelCheck, EconomyProposal, ../audio/AudioPatches |
 

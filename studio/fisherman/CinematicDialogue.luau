@@ -344,7 +344,7 @@ function CinematicDialogue.open(opts: Options)
 			round.Parent = target
 		end
 		p.Parent = gui
-		tween(p, 0.4, { BackgroundTransparency = 0.45 })
+		tween(p, 0.4, { BackgroundTransparency = 0.15 })
 		tween(image, 0.4, { ImageTransparency = 0 })
 		self.line.TextXAlignment, self.lineShadow.TextXAlignment = Enum.TextXAlignment.Left, Enum.TextXAlignment.Left
 		plate = p
