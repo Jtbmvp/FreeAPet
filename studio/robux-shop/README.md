@@ -50,3 +50,16 @@ Pictures: `assets/shop-icons/` (not uploaded yet). While `icon` is `""` in Robux
 - A locked capsule is never sold; a receipt for one waits (`NotProcessedYet`) until it is unlocked.
 - The Starter Pack leaves the Store after the purchase. A second one that was still paid for is delivered.
 - The Phase 18 merchants replace the Traveler's Shop while they are on, and have no Robux buttons.
+
+## Look (restyle, 2026-12-23)
+
+![Shop](shop.jpg)
+
+Only `ShopPanel` changed, plus one field (`minutes`) that `DesignHud` passes to it. Items, prices and purchases are the same.
+
+- Order: Starter Pack (featured: breathing rainbow outline), Daily Bundle, capsules, Server Luck, VIP, potions. Whichever
+  card is first of the Starter Pack and the Daily Bundle gets the outline.
+- "BEST VALUE" is computed: the timed potion with the lowest price per minute.
+- The Daily Bundle lost its struck-out price. Its countdown stays: it is the real time to the next bundle.
+- Shine and pulses stop with the player's Reduced Motion setting. A gamepad starts on the first buy button; B closes.
+- Robux prices use Roblox's own Robux symbol (`utf8.char(0xE002)`).
