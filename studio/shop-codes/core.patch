@@ -1,0 +1,281 @@
+--- a/ServerScriptService.Server.Main
++++ b/ServerScriptService.Server.Main
+@@ -38,4 +38,5 @@
+ 	require(Services.PlayerTagService),
+ 	require(Services.ServerLuckService),
++	require(Services.CodeService),
+ 	require(Services.DebugService), -- Studio + Debug.enabled only
+ 	require(Services.PlayerDataService), -- registers loads after all restore/save hooks
+--- a/ReplicatedStorage.Shared.Remotes
++++ b/ReplicatedStorage.Shared.Remotes
+@@ -88,4 +88,6 @@
+ 	-- (kind, targetUserId?, a?, b?) -> (ok, message, log?). AdminService checks the UserId on every call.
+ 	"AdminAction",
++	-- (code: string) -> ("ok" | "invalid" | "expired" | "used" | "wait" | "busy", reward text?). See CodeService.
++	"RedeemCode",
+ }
+ 
+--- a/StarterPlayer.StarterPlayerScripts.Client.Controllers.DesignHud
++++ b/StarterPlayer.StarterPlayerScripts.Client.Controllers.DesignHud
+@@ -564,4 +564,7 @@
+ 				continue -- addRobuxProducts, below
+ 			end
++			if slot.id == "PetCapsule" then
++				continue -- not sold here any more (owner, 2026-12-23); the server's slot and price stay
++			end
+ 			local isCapsule = slot.id == "PetCapsule"
+ 			local potion = Config.Luck.PotionById(slot.id)
+@@ -602,6 +605,22 @@
+ 		Shop:SetProducts(products)
+ 	end
+-	Shop:SetCodesEnabled(false)
+ 	Shop:SetLegacyContentVisible(false)
++	-- Codes: the server checks and pays (CodeService); here only the answer is shown
++	Shop.RedeemRequested:Connect(function(code: string)
++		Shop:SetCodeState("checking")
++		task.spawn(function()
++			local ok, state, reward = pcall(function()
++				return Remotes.GetFunction("RedeemCode"):InvokeServer(code)
++			end)
++			Shop:SetCodeState(if ok then state else "busy", reward)
++			if ok and state == "ok" then
++				StoreController.Refresh()
++				local daily = ReplicatedStorage:FindFirstChild("DailyRewards")
++				if daily then
++					daily.Remotes.Request:FireServer("state") -- the code may have given wheel spins
++				end
++			end
++		end)
++	end)
+ 	-- Daily Bundle: the card asks for a refresh when the day turns; a finished purchase is re-read
+ 	-- a few times while the server confirms the save
+--- a/StarterPlayer.StarterPlayerScripts.Client.DesignUI.Screens.ShopPanel
++++ b/StarterPlayer.StarterPlayerScripts.Client.DesignUI.Screens.ShopPanel
+@@ -1,5 +1,5 @@
+ -- Shop + Codes: 1:1 from the HTML's "Painel Shop + Codes" (left:410 top:100 1100x880).
+ -- SetProducts(list): { id, name, sub, price, c1, c2, icon | placeholder, flagText, desc, owned, buyLabel, note, enabled }
+--- Signals: BuyRequested(id), RedeemRequested(code). SetCodeState("idle"|"checking"|"ok"|"invalid"|"expired"|"used")
++-- Signals: BuyRequested(id), RedeemRequested(code). SetCodeState("idle"|"empty"|"checking"|"ok"|"invalid"|"expired"|"used"|"wait"|"busy", reward?)
+ local GuiService = game:GetService("GuiService")
+ local TweenService = game:GetService("TweenService")
+@@ -20,10 +20,13 @@
+ 
+ local CODE_MSG = {
+-	idle = { "Enter a code to get rewards", C.Muted },
+-	checking = { "Checking…", C.Gold },
++	idle = { "Enter a code to get free rewards!", Color3.new(1, 1, 1) },
++	empty = { "Type a code first", C.Danger },
++	checking = { "Checking…", Color3.new(1, 1, 1) },
+ 	ok = { "✓ Code redeemed!", C.Cash },
+ 	invalid = { "✗ Invalid code", C.Danger },
+ 	expired = { "This code has expired", C.Warn },
+ 	used = { "You already used this code", C.Warn },
++	wait = { "Too many tries. Wait a minute.", C.Warn },
++	busy = { "Your save is busy, try again in a second", C.Warn },
+ }
+ 
+@@ -65,6 +68,7 @@
+ 	local jump = Html.plate(self.Header, {
+ 		name = "JumpCodes", x = 790, y = 21, w = 186, h = 60, grad = G.Yellow, stud = false, b = 4, r = 8, sh = 4, hi = 4, hia = 0.4, lo = 0,
+-		text = "# Codes ↓", ts = 26, stroke = 6, press = 3, hitY = 31, z = 3,
++		text = "Codes", ts = 32, stroke = 7, press = 3, hitY = 10, z = 5,
+ 	})
++	roundPlate(jump, 13, 4)
+ 	-- the header is its own thick rounded bar inside the dark frame; the basket pops out over its left end
+ 	for _, child in self.Header:GetChildren() do
+@@ -145,91 +149,9 @@
+ 	self._grid = grid
+ 
+-	-- Codes: 1040x284
+-	local codes = Html.box(scroll, { name = "Codes", w = 1040, h = 284, bg = C.Dark, alpha = 0.35, r = 9, order = 3 })
+-	local codesHead = Html.box(codes, { name = "Head", x = 5, y = 5, w = 1030, h = 64, grad = G.Yellow })
+-	Html.gloss(codesHead, 1030, 64, { 16, 30, 38, 46, 0.28 })
+-	Html.box(codesHead, { name = "Line", y = 60, w = 1030, h = 4, bg = INK, z = 2 })
+-	Html.label(codesHead, { text = "# Codes", ts = 36, stroke = 7, x = 22, y = 8, w = 600, h = 44, ax = "Left", z = 3 })
+-	Html.box(codes, { name = "Border", w = 1040, h = 284, r = 9, b = 5, z = 6 })
+-	local box = Html.box(codes, { class = "TextBox", name = "Input", x = 27, y = 91, w = 732, h = 76, bg = "262628", r = 8, b = 4, z = 2 })
+-	box.Text = ""
+-	box.ClearTextOnFocus = false
+-	box.FontFace = Theme.Fonts.Num
+-	box.TextSize = 36
+-	box.TextColor3 = Color3.new(1, 1, 1)
+-	box.PlaceholderText = "ENTER CODE…"
+-	box.PlaceholderColor3 = Color3.fromHex("8a8d93")
+-	box.TextXAlignment = Enum.TextXAlignment.Left
+-	Html.make("UIPadding", box, { PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 22) })
+-	self._boxStroke = box:FindFirstChildOfClass("UIStroke")
+-	local redeem = Html.plate(codes, { name = "Redeem", x = 773, y = 91, w = 240, h = 76, grad = G.Green, stud = false, b = 4, r = 8, sh = 5, hi = 5, lo = 7, text = "Redeem", ts = 34, stroke = 7, hitY = 23, z = 2 })
+-	self.CodeMsg = Html.label(codes, { text = "", ts = 26, stroke = 5, x = 27, y = 185, w = 986, h = 32, ax = "Left", z = 2 })
+-	self.CodeHint = Html.label(codes, { text = "", ts = 18, font = "Medium", color = C.Muted2, x = 27, y = 235, w = 986, h = 22, ax = "Left", z = 2 })
+-	box:GetPropertyChangedSignal("Text"):Connect(function()
+-		local u = string.upper(box.Text)
+-		if u ~= box.Text then
+-			box.Text = u
+-		end
+-	end)
+-	local function submit()
+-		if self._codesEnabled and self._state ~= "checking" and box.Text:gsub("%s", "") ~= "" then
+-			self.RedeemRequested:Fire(box.Text)
+-		end
+-	end
+-	redeem.Activated:Connect(submit)
+-	box.FocusLost:Connect(function(enter)
+-		if enter then
+-			submit()
+-		end
+-	end)
+-	jump.Activated:Connect(function()
+-		local y = codes.AbsolutePosition.Y - scroll.AbsolutePosition.Y
+-		local sc = stage:FindFirstChildOfClass("UIScale")
+-		y = y / (sc and sc.Scale or 1) * (sc and sc.Scale or 1) + scroll.CanvasPosition.Y - 24
+-		TweenService:Create(scroll, TweenInfo.new(0.4, Enum.EasingStyle.Quad), { CanvasPosition = V2(0, math.max(0, y)) }):Play()
+-	end)
+-
+-	function self:SetCodeState(st)
+-		self._state = st
+-		local m = CODE_MSG[st] or CODE_MSG.idle
+-		self.CodeMsg.Text, self.CodeMsg.TextColor3 = m[1], m[2]
+-		if self._boxStroke then
+-			self._boxStroke.Color = if st == "invalid" then C.Danger elseif st == "ok" then C.Cash else INK
+-		end
+-		redeem:SetText(if st == "checking" then "…" else "Redeem")
+-		redeem:SetGrad(if st == "checking" then G.Grey else G.Green)
+-		if st == "invalid" then
+-			Motion.shake(box, 10)
+-		end
+-	end
+-	self:SetCodeState("idle")
+-	-- Codes are structure only in this prototype: no input, no request, no reward.
+-	function self:SetCodesEnabled(on)
+-		on = on and self._legacyVisible == true
+-		if on and not self._codesEnabled then
+-			self:SetCodeState("idle")
+-		end
+-		self._codesEnabled = on
+-		box.TextEditable, box.Active = on, on
+-		box.PlaceholderText = if on then "ENTER CODE…" else "CODES UNAVAILABLE"
+-		redeem:SetEnabled(on)
+-		redeem:SetGrad(if on then G.Green else G.Grey)
+-		if not on then
+-			self._state = "checking"
+-			self.CodeMsg.Text, self.CodeMsg.TextColor3 = "Codes are not active yet. No rewards available.", C.Muted
+-		end
+-	end
+-
+-	-- Preserve the old banner/Robux/Codes code; none is part of the approved Store.
++	-- Preserve the old banner/Robux code; none is part of the approved Store. (Codes are: their card is below.)
+ 	self.SetLegacyContentVisible = function(_, on)
+ 		self._legacyVisible = on == true
+ 		holder.Visible = self._legacyVisible
+-		codes.Visible = self._legacyVisible
+-		jump.Root.Visible = self._legacyVisible
+-		-- Without the old sections the Store is one row of cards: fit the window to it.
+ 		self.Root.Size = UDim2.fromOffset(1100, if self._legacyVisible then 880 else 840)
+-		if not self._legacyVisible then
+-			self:SetCodesEnabled(false)
+-		end
+ 	end
+ 	self:SetLegacyContentVisible(false)
+@@ -361,4 +283,91 @@
+ 	local RED_STICKER, YELLOW_STICKER = { "FF7A5C", "E01B24" }, { "FFF36B", "FFB000" }
+ 
++	-- Codes (owner, 2026-12-23): the last card of the Store. It is not in `grid`, so what is typed survives a refresh.
++	-- RedeemRequested(code) -> the server answers -> SetCodeState(state, reward).
++	local codes, codesFace = shell("Codes", 0, 262, "FFE04A", "F0800F", 0)
++	codes.LayoutOrder = 3
++	codes.Parent = scroll
++	title(codesFace, "Codes")
++	Html.bob(Html.icon(codesFace, "gift", { name = "Gift", x = 40, y = 38, w = 184, h = 184, z = 3 }), 2.4, 8)
++	local box = round(Html.box(codesFace, { class = "TextBox", name = "Input", x = 262, y = 94, w = 486, h = 86, bg = "262628", b = 5, z = 7 }), 15)
++	box.Text = ""
++	box.ClearTextOnFocus = false
++	box.FontFace = Theme.Fonts.Num
++	box.TextSize = 38
++	box.TextColor3 = Color3.new(1, 1, 1)
++	box.PlaceholderText = "ENTER CODE…"
++	box.PlaceholderColor3 = Color3.fromHex("9A9DA3")
++	box.TextXAlignment = Enum.TextXAlignment.Left
++	box.ClipsDescendants = true
++	Html.make("UIPadding", box, { PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 24) })
++	local boxStroke = box:FindFirstChildOfClass("UIStroke")
++	local redeem = roundPlate(Html.plate(codesFace, {
++		name = "Redeem", x = 764, y = 94, w = 246, h = 86, grad = GREEN, stud = false, b = 5, sh = 6, hi = 0, lo = 11,
++		text = "Redeem", ts = 42, stroke = 9, press = 6, pressScale = 0.97, hitX = 0, hitY = 10, z = 7,
++	}), 15, 5)
++	topGloss(redeem.Clip, 0.4, 9)
++	self.CodeMsg = Html.label(codesFace, { name = "Message", text = "", ts = 28, stroke = 7, x = 262, y = 196, w = 748, h = 40, ax = "Left", z = 7 })
++	function self:SetCodeState(st, reward)
++		self._state = st
++		local m = CODE_MSG[st] or CODE_MSG.idle
++		if st == "ok" then
++			box.Text = ""
++		end
++		self.CodeMsg.Text = if st == "ok" and reward then `✓ You got {reward}!` else m[1]
++		self.CodeMsg.TextColor3 = m[2]
++		if boxStroke then
++			boxStroke.Color = if m[2] == C.Danger then C.Danger elseif st == "ok" then C.Cash else INK
++		end
++		redeem:SetText(if st == "checking" then "…" else "Redeem")
++		redeem:SetGrad(if st == "checking" then G.Grey else GREEN)
++		if m[2] == C.Danger then
++			Motion.shake(box, 10)
++		end
++	end
++	self:SetCodeState("idle")
++	box:GetPropertyChangedSignal("Text"):Connect(function()
++		local clean = string.sub(string.upper((string.gsub(box.Text, "%s", ""))), 1, 24)
++		if clean ~= box.Text then
++			box.Text = clean
++		elseif clean ~= "" and self._state ~= "checking" and self._state ~= "idle" then
++			self:SetCodeState("idle") -- typing again clears the last answer
++		end
++	end)
++	local function submit()
++		if self._state == "checking" then
++			return
++		elseif box.Text == "" then
++			self:SetCodeState("empty")
++		else
++			self.RedeemRequested:Fire(box.Text)
++		end
++	end
++	redeem.Activated:Connect(submit)
++	local function showCodes()
++		local y = codes.AbsolutePosition.Y - scroll.AbsolutePosition.Y + scroll.CanvasPosition.Y - 20
++		TweenService:Create(scroll, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { CanvasPosition = V2(0, math.max(0, y)) }):Play()
++	end
++	jump.Activated:Connect(showCodes)
++	-- Touch: the keyboard covers the bottom of the screen, where this card is. Room under it lets it move to the top.
++	local pad = scroll:FindFirstChildOfClass("UIPadding")
++	box.Focused:Connect(function()
++		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
++			local scale = codes.AbsoluteSize.X / ROW_W
++			pad.PaddingBottom = UDim.new(0, math.max(30, (scroll.AbsoluteSize.Y - codes.AbsoluteSize.Y) / scale - 20))
++			task.wait()
++			showCodes()
++		end
++	end)
++	box.FocusLost:Connect(function(enter)
++		if enter then
++			submit()
++		end
++		task.delay(1, function() -- not at once: the tap that closed the keyboard may be on Redeem
++			if not box:IsFocused() then
++				pad.PaddingBottom = UDim.new(0, 30)
++			end
++		end)
++	end)
++
+ 	-- Daily Bundle (Chefe 2026-12-11): laid out exactly like the Stud UI Pack's "Exclusive [NAME] Crate!" card:
+ 	-- big art on the left with its two-line label, "=", the title on the right, a row of coloured tiles
+--- a/StarterPlayer.StarterPlayerScripts.Client.UI.InventoryPanel
++++ b/StarterPlayer.StarterPlayerScripts.Client.UI.InventoryPanel
+@@ -38,6 +38,6 @@
+ }
+ local EMPTY = {
+-	All = { "Nothing here yet", "Capsules and items from the Item Shop show up here" },
+-	Capsules = { "No capsules yet", "Get capsules at the Item Shop or the Traveler's Shop" },
++	All = { "Nothing here yet", "Your capsules, potions and items show up here" },
++	Capsules = { "No capsules yet", "Get capsules from Daily Rewards, codes, quests and the Traveler's Shop" },
+ 	Items = { "No items yet", "Battle Items you own appear here" },
+ 	Cosmetics = { "No cosmetics yet", "Level up to unlock name tags" },
