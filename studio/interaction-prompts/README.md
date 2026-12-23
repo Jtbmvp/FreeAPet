@@ -24,3 +24,5 @@ object while the camera turned; mouse click and E work; the box hides during a d
 
 Checked in a playtest: three rounds of 12 NPCs and doors in every biome, prompts streamed back in 27 times, sampled eight
 times a second: never more than one box, never one of Roblox's. Not checked on a phone, with a gamepad or in the published game.
+
+`context-actions.patch` = the ContextActions edit, against the source in the place (the copy in `src/` is older).
