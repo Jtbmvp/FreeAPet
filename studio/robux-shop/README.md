@@ -8,10 +8,8 @@ was **not saved or published**.
 | ReplicatedStorage.Shared.Config.RobuxShop (every ID, price and text) | RobuxShop.luau |
 | ServerScriptService.Server.Services.BoostService (passes, multipliers, timers, `UsePotion`) | BoostService.luau |
 | ServerScriptService.Server.Services.RobuxShopService (grants, Store slots) | RobuxShopService.luau |
-| ServerScriptService.Server.Services.VipAreaService (server check of the VIP area) | VipAreaService.luau |
 | StarterPlayerScripts.Client.Controllers.BoostBadge (HUD timers) | BoostBadge.luau |
-| StarterPlayerScripts.Client.Controllers.VipPerks (gold chat name, barrier) | VipPerks.luau |
-| Workspace.VipLounge | BuildVipLounge.luau |
+| StarterPlayerScripts.Client.Controllers.VipPerks (gold chat name) | VipPerks.luau |
 
 `core.patch` = the exact edits to the live scripts that this public repository does not hold in their current
 version (labels are Studio paths). The mirrored ones changed in their own folders: `traveler-shop`, `npc-quests`,

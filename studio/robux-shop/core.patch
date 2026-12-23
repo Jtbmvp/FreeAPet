@@ -6,12 +6,6 @@
 +	require(Services.BoostService), -- before anything that pays Cash or XP
  	require(Services.PlayerStateService),
  	require(Services.PetSettingsService),
-@@ -35,4 +36,5 @@
- 	require(Services.AdminService),
- 	require(Services.PlayerTagService),
-+	require(Services.VipAreaService),
- 	require(Services.ServerLuckService),
- 	require(Services.DebugService), -- Studio + Debug.enabled only
 --- a/ServerScriptService.Server.Services.PlayerStateService
 +++ b/ServerScriptService.Server.Services.PlayerStateService
 @@ -10,4 +10,5 @@
@@ -319,7 +313,7 @@
 +			table.insert(products, {
 +				id = shop.vip.id, name = shop.vip.name, group = "vip", robux = shop.vip.robux, bought = vip.bought, enabled = vip.enabled,
 +				image = if shop.vip.icon ~= "" then shop.vip.icon else require(ReplicatedStorage.Shared.Config.HudImages).star,
-+				sub = "+10% Cash on everything", desc = "Gold name in chat and the VIP area in the lobby.",
++				sub = "+10% Cash on everything", desc = "Gold name in chat.",
 +			})
 +		end
 +		for _, kind in shop.kinds do
