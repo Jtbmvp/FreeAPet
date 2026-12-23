@@ -1,3 +1,11 @@
+--- a/ServerScriptService.Server.Main
++++ b/ServerScriptService.Server.Main
+@@ -11,4 +11,5 @@
+ 	require(Services.MapPolishService),
+ 	require(Services.BattlePresentationService),
++	require(Services.BoostService), -- before anything that pays Cash or XP
+ 	require(Services.PlayerStateService),
+ 	require(Services.PetSettingsService),
 --- a/ServerScriptService.Server.Services.PlayerStateService
 +++ b/ServerScriptService.Server.Services.PlayerStateService
 @@ -10,4 +10,5 @@
@@ -241,6 +249,22 @@
 +	-- client -> server: (potionId: string) drink one 2x potion from the inventory (BoostService)
 +	"UsePotion",
  }
+ 
+--- a/ReplicatedStorage.Shared.Config
++++ b/ReplicatedStorage.Shared.Config
+@@ -20,3 +20,4 @@
+ 	Luck = require(script.Luck),
+ 	DailyBundle = require(script.DailyBundle),
++	RobuxShop = require(script.RobuxShop),
+ }
+--- a/StarterPlayer.StarterPlayerScripts.Client.Main
++++ b/StarterPlayer.StarterPlayerScripts.Client.Main
+@@ -26,4 +26,6 @@
+ task.spawn(require(Controllers.BattleScreen).Start)
+ task.spawn(require(Controllers.ServerLuckBadge).Start)
++task.spawn(require(Controllers.BoostBadge).Start)
++task.spawn(require(Controllers.VipPerks).Start)
+ task.spawn(require(script.Parent.Krampus).Start)
  
 --- a/StarterPlayer.StarterPlayerScripts.Client.Controllers.DesignHud
 +++ b/StarterPlayer.StarterPlayerScripts.Client.Controllers.DesignHud
