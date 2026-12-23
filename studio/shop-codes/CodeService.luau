@@ -12,13 +12,14 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RewardData = require(ReplicatedStorage:WaitForChild("DailyRewards"):WaitForChild("RewardData") :: ModuleScript) :: any
 local BoostService = require(script.Parent.BoostService)
 local CodeList = require(script.Parent.CodeList)
+local GlobalCodes = require(script.Parent.GlobalCodes)
 local Guard = require(script.Parent.PlayerMutationGuard)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
+local ProgressionService = require(script.Parent.ProgressionService)
 
 local CodeService = {}
 local SAVE_KEY = "codes"
-local MAX_LENGTH = 24
 local GAP = 0.5 -- seconds between two tries
 local MISSES, LOCK = 8, 60 -- wrong codes in a row before a pause, and its length: no guessing by script
 
@@ -43,6 +44,9 @@ local function describe(code: CodeList.Code): string
 	end
 	if code.spins then
 		table.insert(parts, plural(code.spins, "Wheel Spin"))
+	end
+	if code.xp then
+		table.insert(parts, `{commas(code.xp)} XP`)
 	end
 	for _, id in code.potions or {} do
 		local potion = Shop.PotionById(id) :: Shop.Potion
@@ -70,6 +74,21 @@ local function grant(player: Player, data: any, code: CodeList.Code)
 	for _, id in code.potions or {} do
 		BoostService.AddPotion(player, data, id, 1)
 	end
+	if code.xp then
+		ProgressionService.GrantPlayerXp(player, code.xp, "code") -- saves the profile itself
+	else
+		PlayerDataService.SaveNow(player)
+	end
+end
+
+-- A code made or changed by an admin first; then CodeList, whose codes with live = false work only in Studio.
+local function find(name: string): CodeList.Code?
+	local code = GlobalCodes.All()[name]
+	if code then
+		return if code.live then code else nil
+	end
+	local listed = CodeList[name]
+	return if listed and (listed.live or RunService:IsStudio()) then listed else nil
 end
 
 -- "ok" (with the reward's text) | "invalid" | "expired" | "used" | "wait" | "busy"
@@ -83,9 +102,12 @@ function CodeService.Redeem(player: Player, text: unknown): (string, string?)
 		return "busy"
 	end
 	mine.last = at
-	local name = if type(text) == "string" and #text <= 64 then string.upper((text:gsub("%s", ""))) else ""
-	local code = if #name <= MAX_LENGTH then CodeList[name] else nil
-	if not code or not (code.live or RunService:IsStudio()) then
+	local name = GlobalCodes.CleanName(text)
+	if not GlobalCodes.Ready() then
+		return "busy"
+	end
+	local code = if name then find(name) else nil
+	if not name or not code then
 		mine.misses += 1
 		if mine.misses >= MISSES then
 			mine.misses, mine.lockedUntil = 0, at + LOCK
@@ -109,8 +131,82 @@ function CodeService.Redeem(player: Player, text: unknown): (string, string?)
 	mine.misses = 0
 	used[name] = os.time()
 	grant(player, data, code)
-	PlayerDataService.SaveNow(player)
 	return "ok", describe(code)
+end
+
+----------------------------------------------------------------- Admin panel (AdminService checked who is asking)
+-- Every code, for the panel: { name, text, state = "on" | "off" | "ended", mine = made or changed in the panel, code }
+function CodeService.List(): { any }
+	local list = {}
+	local function add(name: string, code: CodeList.Code, mine: boolean)
+		table.insert(list, {
+			name = name, text = describe(code), mine = mine, code = code,
+			state = if code.expires and os.time() > code.expires then "ended" elseif code.live then "on" else "off",
+		})
+	end
+	local all = GlobalCodes.All()
+	for name, code in all do
+		add(name, code, true)
+	end
+	for name, code in CodeList do
+		if not all[name] then
+			add(name, code, false)
+		end
+	end
+	local order = { on = 1, off = 2, ended = 3 }
+	table.sort(list, function(a, b)
+		if a.state ~= b.state then
+			return order[a.state] < order[b.state]
+		end
+		return a.name < b.name
+	end)
+	return list
+end
+
+-- raw = { name, cash?, capsules?, spins?, xp?, potions?, days? }. Saving turns the code on.
+function CodeService.Save(raw: unknown): (boolean, string)
+	if type(raw) ~= "table" then
+		return false, "Invalid code."
+	end
+	local from = raw :: any
+	local name = GlobalCodes.CleanName(from.name)
+	if not name then
+		return false, `Name: 3 to {GlobalCodes.MAX_NAME} letters and numbers.`
+	end
+	local days = from.days
+	if days ~= nil and (type(days) ~= "number" or days % 1 ~= 0 or days < 1 or days > GlobalCodes.MAX_DAYS) then
+		return false, `Days: 1 to {GlobalCodes.MAX_DAYS}, or empty for no end.`
+	end
+	local code, problem = GlobalCodes.Check({
+		live = true, cash = from.cash, capsules = from.capsules, spins = from.spins, xp = from.xp, potions = from.potions,
+		expires = if days then os.time() + days * 86400 else nil,
+	})
+	if not code then
+		return false, problem
+	end
+	local ok, message = GlobalCodes.Set(name, code)
+	return ok, if ok then `Code {name} is on: {describe(code)}{if days then `, for {days} day(s)` else ""}` else message
+end
+
+function CodeService.Toggle(text: unknown): (boolean, string)
+	local name = GlobalCodes.CleanName(text)
+	local code = name and (GlobalCodes.All()[name] or CodeList[name])
+	if not name or not code then
+		return false, "That code no longer exists."
+	end
+	local copy = table.clone(code)
+	copy.live = not code.live
+	local ok, message = GlobalCodes.Set(name, copy)
+	return ok, if ok then `Code {name} is {if copy.live then "on" else "off"}` else message
+end
+
+function CodeService.Delete(text: unknown): (boolean, string)
+	local name = GlobalCodes.CleanName(text)
+	if not name or not GlobalCodes.All()[name] then
+		return false, "Only codes made here can be deleted. Turn this one off."
+	end
+	local ok, message = GlobalCodes.Set(name, nil)
+	return ok, if not ok then message elseif CodeList[name] then `Code {name} is back to how it was at the start` else `Code {name} deleted`
 end
 
 function CodeService.Start()
@@ -120,13 +216,14 @@ function CodeService.Start()
 	started = true
 	for name, code in CodeList do
 		-- a typing mistake in the list fails here, not in a player's hands
-		assert(#name <= MAX_LENGTH and name:match("^[%u%d]+$") ~= nil, `bad code name {name}`)
+		assert(GlobalCodes.CleanName(name) == name, `bad code name {name}`)
 		for _, id in code.potions or {} do
 			local potion = Shop.PotionById(id)
 			assert(potion and potion.minutes, `code {name}: unknown potion {id}`)
 		end
 		assert(describe(code) ~= "", `code {name} gives nothing`)
 	end
+	GlobalCodes.Start()
 	Remotes.GetFunction("RedeemCode").OnServerInvoke = function(player: Player, text: unknown)
 		return CodeService.Redeem(player, text)
 	end

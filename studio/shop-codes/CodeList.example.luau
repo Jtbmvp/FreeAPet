@@ -2,6 +2,7 @@
 -- The codes of the Store's Codes card. SERVER ONLY: a list in ReplicatedStorage could be read by any player.
 -- To make a code work in the published game: live = true. While it is false the code works only in Studio.
 -- To end one: put a date in `expires`, or live = false. Never reuse an old name: who used it cannot use it again.
+-- Admins can also make codes, and turn these on or off, in the Admin panel (Codes): see GlobalCodes.
 --   cash = Cash          capsules = Basic Pet Capsules      spins = extra Lucky Wheel spins
 --   potions = { "Cash30", "XP30", ... } ids of Shared.Config.RobuxShop.potions (timed ones only)
 -- Names: capital letters and numbers, up to 24.
@@ -10,6 +11,7 @@ export type Code = {
 	cash: number?,
 	capsules: number?,
 	spins: number?,
+	xp: number?, -- player XP
 	potions: { string }?,
 	expires: number?, -- unix time
 }
@@ -20,5 +22,5 @@ end
 
 return {
 	-- The real names stay in the place only: this repository is public.
-	EXAMPLE = { live = false, cash = 500, capsules = 3, spins = 1, potions = { "Cash30" }, expires = endOf(2027, 1, 6) },
+	EXAMPLE = { live = false, cash = 500, capsules = 3, spins = 1, xp = 100, potions = { "Cash30" }, expires = endOf(2027, 1, 6) },
 } :: { [string]: Code }

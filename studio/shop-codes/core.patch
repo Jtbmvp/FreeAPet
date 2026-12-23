@@ -49,6 +49,31 @@
 +	end)
  	-- Daily Bundle: the card asks for a refresh when the day turns; a finished purchase is re-read
  	-- a few times while the server confirms the save
+@@ -1165,12 +1184,13 @@
+ 			end
+ 			busy = true
+-			if kind ~= "log" then
++			local silent = kind == "log" or kind == "codes" -- only reading a list
++			if not silent then
+ 				Admin:SetStatus("…")
+ 			end
+-			local sent, ok, message, log = pcall(function()
++			local sent, ok, message, log, codes = pcall(function()
+ 				return Remotes.GetFunction("AdminAction"):InvokeServer(kind, target, a, b)
+ 			end)
+ 			busy = false
+-			if kind ~= "log" then
++			if not silent or not sent then
+ 				Admin:SetStatus(if sent then message else "No answer from the server.", sent and ok)
+ 			end
+@@ -1178,4 +1198,7 @@
+ 				Admin:SetLog(log)
+ 			end
++			if sent and codes then
++				Admin:SetCodes(codes)
++			end
+ 		end)
+ 	end
 --- a/StarterPlayer.StarterPlayerScripts.Client.DesignUI.Screens.ShopPanel
 +++ b/StarterPlayer.StarterPlayerScripts.Client.DesignUI.Screens.ShopPanel
 @@ -1,5 +1,5 @@
@@ -279,3 +304,208 @@
 +	Capsules = { "No capsules yet", "Get capsules from Daily Rewards, codes, quests and the Traveler's Shop" },
  	Items = { "No items yet", "Battle Items you own appear here" },
  	Cosmetics = { "No cosmetics yet", "Level up to unlock name tags" },
+--- a/ServerScriptService.Server.Services.AdminService
++++ b/ServerScriptService.Server.Services.AdminService
+@@ -10,4 +10,5 @@
+ local Remotes = require(ReplicatedStorage.Shared.Remotes)
+ local AnimalService = require(script.Parent.AnimalService)
++local CodeService = require(script.Parent.CodeService)
+ local HomeService = require(script.Parent.HomeService)
+ local NotifyService = require(script.Parent.NotifyService)
+@@ -303,4 +304,14 @@
+ 		return true, `Announced: {filtered}`
+ 	end,
++	-- Store codes for every server (CodeService, GlobalCodes)
++	codeSave = function(_, code)
++		return CodeService.Save(code)
++	end,
++	codeToggle = function(_, name)
++		return CodeService.Toggle(name)
++	end,
++	codeDelete = function(_, name)
++		return CodeService.Delete(name)
++	end,
+ }
+ 
+@@ -337,6 +348,6 @@
+ end
+ 
+--- (ok, message, log). The log is this server's recent admin actions, newest first.
+-function AdminService.Run(admin: Player, kind: unknown, targetId: unknown, a: unknown, b: unknown): (boolean, string, { string }?)
++-- (ok, message, log, codes). The log is this server's recent admin actions, newest first; codes only for the code actions.
++function AdminService.Run(admin: Player, kind: unknown, targetId: unknown, a: unknown, b: unknown): (boolean, string, { string }?, { any }?)
+ 	if not AdminService.IsAdmin(admin) then
+ 		return false, "Not allowed.", nil
+@@ -344,4 +355,6 @@
+ 	if kind == "log" then
+ 		return true, "", log
++	elseif kind == "codes" then
++		return true, "", nil, CodeService.List()
+ 	end
+ 	if typeof(kind) ~= "string" then
+@@ -354,5 +367,5 @@
+ 		print(`[Admin] {admin.Name} ({admin.UserId}) {kind}: {message}`)
+ 	end
+-	return ok, message, log
++	return ok, message, log, if string.sub(kind, 1, 4) == "code" then CodeService.List() else nil
+ end
+ 
+--- a/StarterPlayer.StarterPlayerScripts.Client.DesignUI.Screens.AdminPanel
++++ b/StarterPlayer.StarterPlayerScripts.Client.DesignUI.Screens.AdminPanel
+@@ -12,4 +12,5 @@
+ local TABS = {
+ 	{ "Player", G.Green }, { "Pets", G.Orange }, { "Powers", G.Cyan }, { "Moderation", G.Red }, { "Server", G.Purple },
++	{ "Codes", G.Yellow },
+ 	{ "Testing", G.Blue }, -- Phase 16: only shown where the server allows admin testing (AdminTesting attribute)
+ }
+@@ -114,5 +115,5 @@
+ 			local item = self.Body:FindFirstChild(id)
+ 			if item then
+-				item.Visible = not wide
++				item.Visible = not wide and (name ~= "Codes" or id == "Status") -- codes are for everyone
+ 			end
+ 		end
+@@ -125,4 +126,6 @@
+ 		if name == "Server" then
+ 			self.Action:Fire("log")
++		elseif name == "Codes" then
++			self.Action:Fire("codes")
+ 		end
+ 	end
+@@ -130,5 +133,5 @@
+ 		local name = tab[1]
+ 		pages[name] = Html.make("Frame", self.Body, { Name = name, Position = UDim2.fromOffset(340, 102), Size = UDim2.fromOffset(CONTENT_W, 556), Visible = false })
+-		tabs[name] = button(self.Body, { name = "Tab" .. name, x = 340 + (i - 1) * 191, y = 18, w = 179, text = name, ts = 22, grad = tab[2] })
++		tabs[name] = button(self.Body, { name = "Tab" .. name, x = 340 + (i - 1) * 164, y = 18, w = 152, text = name, ts = 20, grad = tab[2] })
+ 		tabs[name].Activated:Connect(function()
+ 			show(name)
+@@ -314,4 +317,129 @@
+ 	end
+ 
++	-- Codes for the Store, in every server. The server checks every value (GlobalCodes).
++	page = pages.Codes
++	local FIELDS = {
++		{ "cash", "Cash", 0, 100 }, { "capsules", "Capsules", 288, 100 },
++		{ "spins", "Wheel spins", 0, 200 }, { "xp", "Player XP", 288, 200 },
++	}
++	local LENGTHS = { 0, 30, 60, 90 } -- minutes of a 2x potion; 0 = none
++	local fields, potions = {}, {}
++	Html.label(page, { text = "Code", ts = 24, stroke = 5, x = 0, y = 0, w = 300, h = 30, ax = "Left" })
++	local codeName = input(page, { name = "CodeName", x = 0, y = 32, w = 412, hint = "NAME" })
++	codeName:GetPropertyChangedSignal("Text"):Connect(function()
++		local clean = string.sub(string.upper((string.gsub(codeName.Text, "%s", ""))), 1, 24)
++		if clean ~= codeName.Text then
++			codeName.Text = clean
++		end
++	end)
++	for _, field in FIELDS do
++		Html.label(page, { text = field[2], ts = 24, stroke = 5, x = field[3], y = field[4], w = 272, h = 30, ax = "Left" })
++		fields[field[1] ] = input(page, { name = "Code_" .. field[1], x = field[3], y = field[4] + 32, w = 272, hint = "0" })
++	end
++	Html.label(page, { text = "2x potions (click to change the time)", ts = 24, stroke = 5, x = 0, y = 300, w = 560, h = 30, ax = "Left" })
++	local function showPotion(kind)
++		local potion = potions[kind]
++		potion.plate:SetText(`{kind}: {if potion.minutes == 0 then "NO" else `{potion.minutes} MIN`}`)
++		potion.plate:SetGrad(if potion.minutes == 0 then G.Grey else G.Green)
++	end
++	for i, kind in { "Cash", "Catch", "XP" } do
++		potions[kind] = { minutes = 0, plate = button(page, { name = "Potion" .. kind, x = (i - 1) * 190, y = 332, w = 180, text = kind, ts = 21, grad = G.Grey }) }
++		potions[kind].plate.Activated:Connect(function()
++			local at = table.find(LENGTHS, potions[kind].minutes) or 1
++			potions[kind].minutes = LENGTHS[at % #LENGTHS + 1]
++			showPotion(kind)
++		end)
++		showPotion(kind)
++	end
++	Html.label(page, { text = "Ends after (days, empty = never)", ts = 24, stroke = 5, x = 0, y = 400, w = 560, h = 30, ax = "Left" })
++	local codeDays = input(page, { name = "CodeDays", x = 0, y = 432, w = 180, hint = "Never" })
++	-- code = nil clears the form
++	local function fillForm(name, code)
++		code = code or {}
++		codeName.Text = name
++		for id, box in fields do
++			box.Text = if code[id] then string.format("%d", code[id]) else ""
++		end
++		for kind, potion in potions do
++			potion.minutes = 0
++			for _, id in code.potions or {} do
++				if string.match(id, "^%a+") == kind then
++					potion.minutes = tonumber(string.match(id, "%d+$")) or 0
++				end
++			end
++			showPotion(kind)
++		end
++		codeDays.Text = if code.expires then tostring(math.max(1, math.ceil((code.expires - os.time()) / 86400))) else ""
++	end
++	button(page, { name = "CodeClear", x = 426, y = 32, w = 134, text = "CLEAR", ts = 22, grad = G.Grey }).Activated:Connect(function()
++		fillForm("")
++	end)
++	button(page, { name = "CodeSave", x = 194, y = 432, w = 366, text = "SAVE AND TURN ON", ts = 24, grad = G.Blue }).Activated:Connect(function()
++		local code = { name = codeName.Text, potions = {} }
++		for id, box in fields do
++			local text = string.gsub(box.Text, "[%s,]", "")
++			code[id] = if text == "" then nil else tonumber(text) or -1 -- not a number: the server says so
++		end
++		for _, kind in { "Cash", "Catch", "XP" } do
++			if potions[kind].minutes > 0 then
++				table.insert(code.potions, kind .. potions[kind].minutes)
++			end
++		end
++		local days = string.gsub(codeDays.Text, "%s", "")
++		code.days = if days == "" then nil else tonumber(days) or -1
++		self.Action:Fire("codeSave", nil, code)
++	end)
++	Html.label(page, { text = "Works in every server, once per player.", ts = 19, font = "Body", color = C.Muted2, x = 0, y = 510, w = 560, h = 28, ax = "Left" })
++	Html.label(page, { text = "All codes", ts = 24, stroke = 5, x = 584, y = 0, w = 300, h = 30, ax = "Left" })
++	local codeList = Html.make("ScrollingFrame", page, {
++		Name = "CodeList", Position = UDim2.fromOffset(584, 32), Size = UDim2.fromOffset(550, 524), CanvasSize = UDim2.new(),
++		AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 10,
++	})
++	Html.make("UIListLayout", codeList, { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder })
++	local STATES = { on = { "ON", G.Green }, off = { "OFF", G.Grey }, ended = { "ENDED", G.Orange } }
++	function self:SetCodes(list)
++		for _, child in codeList:GetChildren() do
++			if child:IsA("GuiObject") then
++				child:Destroy()
++			end
++		end
++		for i, item in list do
++			local card = Html.box(codeList, { name = item.name, w = 532, h = 92, bg = "262628", r = 8, b = 4, order = i })
++			local title = Html.label(card, { text = item.name, ts = 24, stroke = 5, x = 14, y = 8, w = 268, h = 30, ax = "Left" })
++			title.TextTruncate = Enum.TextTruncate.AtEnd
++			Html.label(card, { text = item.text, ts = 15, font = "Body", x = 14, y = 36, w = 272, h = 52, ax = "Left", ay = "Top", wrap = true })
++			button(card, { name = "Edit", x = 290, y = 14, w = 76, text = "EDIT", ts = 19, grad = G.Blue }).Activated:Connect(function()
++				fillForm(item.name, item.code)
++			end)
++			local state = STATES[item.state] or STATES.off
++			button(card, { name = "Toggle", x = 374, y = 14, w = 88, text = state[1], ts = 19, grad = state[2] }).Activated:Connect(function()
++				if item.state == "ended" then
++					self:SetStatus(`{item.name} has ended. Press EDIT, choose new days and save.`, false)
++				else
++					self.Action:Fire("codeToggle", nil, item.name)
++				end
++			end)
++			if item.mine then
++				local sure = false
++				local delete = button(card, { name = "Delete", x = 470, y = 14, w = 48, text = "X", ts = 24, grad = G.RedBtn })
++				delete.Activated:Connect(function()
++					if sure then
++						self.Action:Fire("codeDelete", nil, item.name)
++						return
++					end
++					sure = true
++					delete:SetText("?")
++					self:SetStatus(`Delete {item.name}? Press again to confirm.`)
++					task.delay(CONFIRM_SECONDS, function()
++						sure = false
++						if delete.Root.Parent then
++							delete:SetText("X")
++						end
++					end)
++				end)
++			end
++		end
++	end
++
+ 	local status = Html.label(self.Body, { name = "Status", text = "", ts = 24, stroke = 5, x = 18, y = 674, w = 1450, h = 48 })
+ 	status.TextTruncate = Enum.TextTruncate.AtEnd
