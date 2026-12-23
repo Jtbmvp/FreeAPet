@@ -7,7 +7,7 @@
 local RunService = game:GetService("RunService")
 
 local Rebalance = {}
-Rebalance.PUBLISHED = false -- the owner has not approved the new numbers for players yet
+Rebalance.PUBLISHED = true -- approved by the owner on 2026-12-23
 Rebalance.active = Rebalance.PUBLISHED or RunService:IsStudio()
 Rebalance.version = 2 -- data.balanceVersion: how a pet's saved HP and EXP are measured
 

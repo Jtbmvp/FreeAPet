@@ -1,7 +1,7 @@
 # Phase 20: numerical rebalance (2026-12-23)
 
-**State:** built and tested in Roblox Studio. The new combat, reward, income and price numbers are **not on for players**:
-`Rebalance.PUBLISHED = false`. Turn it to `true` only after the owner approves, then publish.
+**State:** built and tested in Roblox Studio. The owner approved the numbers on 2026-12-23: `Rebalance.PUBLISHED = true`. They reach
+players with the next publish of the place, which has not happened yet.
 
 | Studio | File |
 |---|---|
@@ -114,6 +114,10 @@ only fits the previous income table. InventoryTests and BalanceTests did not run
 other three guardians in Play (simulated only), damage preview against the hit, phones, the published game.
 
 ## For the owner to know
+
+**While Phase 18 is off in the published game** (`Phase18Flags`), players do not get the four merchants or the four new quests, so their
+prices, chances and quest Cash do not apply. The old Traveler's Shop stays, with capsules at 150-400 Cash, far below the new
+2,500-14,000. The campaign simulated here had the new quests and prices.
 
 1. **Passive income is far lower than today**, on purpose: about 50 times over the simulated campaign, 48 times for a level 1 Common and
    up to 385 times for a level 30 Kingdom Ancient. Until now combat paid nothing and passive paid almost everything.
