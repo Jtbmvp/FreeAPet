@@ -182,7 +182,7 @@ local function grantReward(player: Player, npc: any, entry: any): boolean
 	local reward = npc.reward
 	entry.state, entry.claimedAt = "done", os.time()
 	entry.found = nil
-	PlayerState.AddCash(player, reward.cash)
+	PlayerState.EarnCash(player, reward.cash)
 	data.capsules = math.clamp((data.capsules or 0) + reward.capsules, 0, 2147483647)
 	PlayerData.SaveNow(player)
 	return true

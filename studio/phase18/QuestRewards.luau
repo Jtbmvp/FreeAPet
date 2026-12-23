@@ -59,6 +59,7 @@ function Rewards.claim(deps: any, player: any, questId: unknown): any
 	local root = State.root(data)
 	local cash, xp, access = data.cash, data.playerTotalXp, root.interiors[def.interior]
 	local undoCapsule: (() -> ())? = nil
+	local credited = due.cash -- what arrived, with the player's Cash boosts
 	local ok, problem = pcall(function()
 		entry.state, entry.claimedAt = "Claimed", deps.now()
 		root.interiors[def.interior] = true
@@ -68,8 +69,8 @@ function Rewards.claim(deps: any, player: any, questId: unknown): any
 			if type(data[def.giftKey]) ~= "table" then data[def.giftKey] = {} end
 			data[def.giftKey][def.giftField] = true
 		end
-		if due.cash > 0 then deps.addCash(player, due.cash) end
-		assert(data.cash == cash + due.cash, "cash not credited")
+		if due.cash > 0 then credited = (deps.earnCash or deps.addCash)(player, due.cash) or due.cash end
+		assert(data.cash == cash + credited, "cash not credited")
 		if due.playerXp > 0 then assert(deps.commitXp(player, due.playerXp), "xp not granted") else deps.save(player) end
 	end)
 	if not ok then
@@ -82,7 +83,7 @@ function Rewards.claim(deps: any, player: any, questId: unknown): any
 		return { ok = false, code = "Failed", problem = tostring(problem) }
 	end
 	return {
-		ok = true, code = "Claimed", questId = id, cash = due.cash,
+		ok = true, code = "Claimed", questId = id, cash = credited,
 		playerXp = (data.playerTotalXp or 0) - (xp or 0), -- what arrived: nothing at the top level
 		capsule = due.capsule, interior = def.interior,
 	}

@@ -11,6 +11,7 @@ local SoundService = game:GetService("SoundService")
 local player = Players.LocalPlayer
 local Folder = ReplicatedStorage:WaitForChild("TravelerShop")
 local D = require(Folder:WaitForChild("ShopData"))
+local RobuxShop = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("RobuxShop"))
 local Remotes = Folder:WaitForChild("Remotes")
 local OpenRemote = Remotes:WaitForChild("Open") :: RemoteEvent
 local CloseRemote = Remotes:WaitForChild("Close") :: RemoteEvent
@@ -94,7 +95,7 @@ local capsules = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Capsules
 local footY = 22 + CARD_H * ROWS + GAP * (ROWS - 1) + 12
 local status = Html.label(body, { name = "Status", text = "", ts = 20, font = "Body", stroke = 4, x = 24, y = footY, w = W - 60, h = 36, ax = "Right", z = 5 })
 local wallet = Html.label(body, { name = "Wallet", text = "", ts = 22, stroke = 5, x = 24, y = footY, w = 700, h = 36, ax = "Left", z = 5, rich = true })
-local buyFor: (string) -> () -- set below
+local buyFor: (string, string?) -> () -- set below
 
 for i, item in D.Items do
 	local x = 24 + ((i - 1) % COLS) * (CARD_W + 24)
@@ -136,13 +137,27 @@ for i, item in D.Items do
 	Html.label(card, { name = "Price", text = money(item.price), ts = 28, font = "Num", stroke = 6, color = C.Cash, x = 234, y = 128, w = 200, h = 42, ax = "Left", z = 5 })
 	local owned = Html.label(card, { name = "Owned", text = "Owned: 0", ts = 20, stroke = 5, x = 20, y = 184, w = 456, h = 30, ax = "Left", z = 5 })
 	local buy = Html.plate(card, {
-		name = "Buy", x = 20, y = 220, w = 456, h = 62, grad = G.Green, b = 4, r = 10, sh = 5, hi = 4, lo = 6,
+		name = "Buy", x = 20, y = 220, w = 220, h = 62, grad = G.Green, b = 4, r = 10, sh = 5, hi = 4, lo = 6,
 		text = "BUY", ts = 30, stroke = 7, press = 4, pressScale = 0.95,
 	})
 	buy.Root.ZIndex = 6
 	buy.Activated:Connect(function()
 		buyFor(item.id)
 	end)
+	-- the same capsule with Robux (Config.RobuxShop); the lock overlay below covers both buttons
+	local product = RobuxShop.capsules[item.id]
+	if product and product.productId ~= 0 then
+		local robux = Html.plate(card, {
+			name = "BuyRobux", x = 256, y = 220, w = 220, h = 62, grad = G.Gold, b = 4, r = 10, sh = 5, hi = 4, lo = 6,
+			text = `R$ {product.robux}`, ts = 30, stroke = 7, press = 4, pressScale = 0.95,
+		})
+		robux.Root.ZIndex = 6
+		robux.Activated:Connect(function()
+			buyFor(item.id, "Robux")
+		end)
+	else
+		buy.Root.Size = UDim2.fromOffset(456, 62)
+	end
 	local lock = Html.box(card, { name = "Lock", w = CARD_W, h = CARD_H, bg = Color3.new(0, 0, 0), alpha = 0.62, r = 12, z = 20 })
 	Html.make("TextButton", lock, { Name = "Block", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 20 })
 	Html.label(lock, { name = "Locked", text = "LOCKED", ts = 38, stroke = 8, color = C.Gold, x = 0, y = 96, w = CARD_W, h = 48, z = 21 })
@@ -181,12 +196,12 @@ local function setStatus(text: string, ok: boolean)
 end
 
 local busy = false
-buyFor = function(id: string)
+buyFor = function(id: string, currency: string?)
 	if busy or not shopOpen then
 		return
 	end
 	busy = true
-	local ok, result = pcall(BuyRemote.InvokeServer, BuyRemote, id)
+	local ok, result = pcall(BuyRemote.InvokeServer, BuyRemote, id, currency)
 	busy = false
 	if not ok or typeof(result) ~= "table" then
 		setStatus("Something went wrong, try again.", false)
@@ -195,6 +210,9 @@ buyFor = function(id: string)
 	if typeof(result.view) == "table" then
 		view = result.view
 		render()
+	end
+	if result.robux then
+		return -- Roblox's prompt is open; the count moves when the server grants it
 	end
 	if result.ok then
 		buySound:Play()
@@ -259,6 +277,20 @@ OpenRemote.OnClientEvent:Connect(function(message)
 	end
 	anchor = message.anchor
 	task.delay(0.35, openShop, message.view) -- after the dialogue camera eases back
+end)
+
+-- a Robux purchase is granted by the server a moment later: follow the counts it publishes
+player.AttributeChanged:Connect(function(name: string)
+	if not shopOpen or not view or string.sub(name, 1, 8) ~= "Capsule_" then
+		return
+	end
+	local id = string.sub(name, 9)
+	for _, entry in view.items do
+		if entry.id == id then
+			entry.owned = player:GetAttribute(name) or entry.owned
+			render()
+		end
+	end
 end)
 
 player:GetAttributeChangedSignal("InBattle"):Connect(function()

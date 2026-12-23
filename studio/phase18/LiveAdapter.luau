@@ -77,7 +77,7 @@ function Adapter.build(callbacks: any, options: any?, services: any?): any
 	local encounters = require(script.Parent.QuestEncounters).new({ now = unix, newId = newId })
 	local rewardDeps = {
 		isReady = PlayerData.IsReady, isBusy = Guard.IsBusy, inBattle = inBattle, nearNpc = callbacks.nearNpc,
-		get = PlayerData.Get, addCash = PlayerState.AddCash, now = unix,
+		get = PlayerData.Get, addCash = PlayerState.AddCash, earnCash = PlayerState.EarnCash, now = unix,
 		commitXp = function(player, amount) return Progression.GrantPlayerXp(player, amount, "quest") end,
 		save = PlayerData.SaveNow,
 	}

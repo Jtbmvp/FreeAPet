@@ -1,0 +1,571 @@
+--- a/ServerScriptService.Server.Main
++++ b/ServerScriptService.Server.Main
+@@ -11,4 +11,5 @@
+ 	require(Services.MapPolishService),
+ 	require(Services.BattlePresentationService),
++	require(Services.BoostService), -- before anything that pays Cash or XP
+ 	require(Services.PlayerStateService),
+ 	require(Services.PetSettingsService),
+@@ -35,4 +36,5 @@
+ 	require(Services.AdminService),
+ 	require(Services.PlayerTagService),
++	require(Services.VipAreaService),
+ 	require(Services.ServerLuckService),
+ 	require(Services.DebugService), -- Studio + Debug.enabled only
+--- a/ServerScriptService.Server.Services.PlayerStateService
++++ b/ServerScriptService.Server.Services.PlayerStateService
+@@ -10,4 +10,5 @@
+ 
+ local Config = require(ReplicatedStorage.Shared.Config)
++local BoostService = require(script.Parent.BoostService)
+ local PlayerDataService = require(script.Parent.PlayerDataService)
+ 
+@@ -72,4 +73,15 @@
+ end
+ 
++-- Cash the player EARNED (income, rewards, sales): the 2x Cash potion, then VIP's +10%. Refunds, admin
++-- changes and Robux purchases stay on AddCash. Returns what was credited.
++function PlayerStateService.EarnCash(player: Player, amount: number): number
++	local earned = amount * BoostService.CashMultiplier(player)
++	if amount % 1 == 0 then
++		earned = math.round(earned) -- a whole reward stays whole
++	end
++	PlayerStateService.AddCash(player, earned)
++	return earned
++end
++
+ -- Takes `amount` cash only if the player has all of it. Returns whether it did.
+ function PlayerStateService.TrySpend(player: Player, amount: number): boolean
+--- a/ServerScriptService.Server.Services.HomeService
++++ b/ServerScriptService.Server.Services.HomeService
+@@ -549,5 +549,5 @@
+ 				local state = PlayerStateService.Get(player)
+ 				if state and PlayerDataService.IsReady(player) and state.incomePerSecond > 0 then
+-					PlayerStateService.AddCash(
++					PlayerStateService.EarnCash(
+ 						player,
+ 						state.incomePerSecond * Config.Economy.incomeTickSeconds
+--- a/ServerScriptService.Server.Services.OfflineCashService
++++ b/ServerScriptService.Server.Services.OfflineCashService
+@@ -80,5 +80,5 @@
+ 	end
+ 	data.offlinePending = 0
+-	PlayerStateService.AddCash(player, pending)
++	PlayerStateService.EarnCash(player, pending)
+ 	player:SetAttribute("OfflineCashPending", nil)
+ 	player:SetAttribute("OfflineCashSpot", nil)
+--- a/ServerScriptService.Server.Services.KrampusService
++++ b/ServerScriptService.Server.Services.KrampusService
+@@ -213,5 +213,5 @@
+ 	if reward.pet then state.pet=true end -- once in a lifetime, even if the pet is sold or traded later
+ 	if reward.title then state.title=true end
+-	State.AddCash(p,reward.cash)
++	State.EarnCash(p,reward.cash)
+ 	assert(Progression.GrantPlayerXp(p,reward.xp,"Krampus"))
+ 	reward.pending=true
+--- a/ServerScriptService.Server.Services.HudCommerceService
++++ b/ServerScriptService.Server.Services.HudCommerceService
+@@ -408,5 +408,5 @@
+ 		assert(Home.GiveAway(player, offer.record), "Validated sale lost its owned record")
+ 		Animals.Remove(offer.record)
+-		data.cash += q.totalCash
++		PlayerState.EarnCash(player, q.totalCash) -- the quote is the base value; boosts come on top
+ 		-- Quote is consumed logically with the receipt; same requestId replays it.
+ 		s.quotes = {}
+--- a/ServerScriptService.Server.Services.ProgressionService
++++ b/ServerScriptService.Server.Services.ProgressionService
+@@ -11,4 +11,5 @@
+ local Types = require(ReplicatedStorage.Shared.Types)
+ local AnimalService = require(script.Parent.AnimalService)
++local BoostService = require(script.Parent.BoostService)
+ local PlayerDataService = require(script.Parent.PlayerDataService)
+ 
+@@ -118,5 +119,5 @@
+ 	-- Materialise nil=full at the OLD maximum: a level never heals, even at 0 HP.
+ 	local currentHp = record.hp or BattleMath.Stats(record.speciesId, previous).hp
+-	record.xp += amount
++	record.xp += amount * BoostService.XpMultiplier(player) -- 2x XP potion
+ 	while
+ 		record.level < Config.Progression.pet.maxLevel
+--- a/ServerScriptService.Server.Services.ServerLuckService
++++ b/ServerScriptService.Server.Services.ServerLuckService
+@@ -15,4 +15,5 @@
+ local AnimalService = require(script.Parent.AnimalService)
+ local DailyBundleService = require(script.Parent.DailyBundleService)
++local RobuxShopService = require(script.Parent.RobuxShopService)
+ 
+ local ServerLuckService = {}
+@@ -70,4 +71,9 @@
+ 		return bundle
+ 	end
++	-- 2x potions, Starter Pack and capsules (2026-12-23)
++	local item = RobuxShopService.ProcessReceipt(receipt)
++	if item then
++		return item
++	end
+ 	local potion = Config.Luck.PotionForProduct(receipt.ProductId)
+ 	if not potion then
+--- a/ServerScriptService.Server.Services.StoreService
++++ b/ServerScriptService.Server.Services.StoreService
+@@ -9,4 +9,5 @@
+ local Commerce = require(script.Parent.HudCommerceService)
+ local DailyBundle = require(script.Parent.DailyBundleService)
++local RobuxShop = require(script.Parent.RobuxShopService)
+ local StoreService = {}
+ local lastRead: { [Player]: number } = {}
+@@ -70,4 +71,8 @@
+ 			})
+ 		end
++		-- VIP, 2x potions and the Starter Pack (Config.RobuxShop). Granted by RobuxShopService / BoostService.
++		for _, slot in RobuxShop.Slots(player, data) do
++			table.insert(slots, slot)
++		end
+ 	end
+ 	return {
+--- a/ServerScriptService.Server.Services.InventoryService
++++ b/ServerScriptService.Server.Services.InventoryService
+@@ -5,4 +5,5 @@
+ local Capsules = require(ReplicatedStorage.Shared.Combat.Capsules)
+ local Items = require(ReplicatedStorage.Shared.Combat.BattleItems)
++local RobuxShop = require(ReplicatedStorage.Shared.Config.RobuxShop)
+ local Contract = require(ReplicatedStorage.Shared.Inventory)
+ local Remotes = require(ReplicatedStorage.Shared.Remotes)
+@@ -56,4 +57,19 @@
+ 			end
+ 		end
++	end
++	-- 2x potions bought in the Store; the panel's Use button drinks one (BoostService)
++	local bag = (data :: any)[RobuxShop.saveKey]
++	local potions = if type(bag) == "table" and type(bag.potions) == "table" then bag.potions else {}
++	for _, potion in RobuxShop.potions do
++		local n = potions[potion.id]
++		if potion.minutes and type(n) == "number" and n >= 1 then
++			usedSlots += 1
++			if category == "All" or category == "Items" then
++				itemSlot += 1
++				local kind = RobuxShop.KindById(potion.kind) :: RobuxShop.Kind
++				table.insert(entries, {id="Potion_" .. potion.id, potionId=potion.id, name=`{kind.name} ({potion.label})`, category="Items", slot=itemSlot,
++					quantity=math.floor(n), description=`{kind.desc} Lasts {potion.label} of play time; using more adds the time up.`, icon=RobuxShop.Icon(potion)} :: any)
++			end
++		end
+ 	end
+ 	-- Name tags (cosmetics): every tag the player has unlocked; wearing one is EquipTitle.
+--- a/ServerScriptService.Server.Services.BattleService
++++ b/ServerScriptService.Server.Services.BattleService
+@@ -19,4 +19,5 @@
+ local Remotes = require(ReplicatedStorage.Shared.Remotes)
+ local AnimalService = require(script.Parent.AnimalService)
++local BoostService = require(script.Parent.BoostService)
+ local CarryService = require(script.Parent.CarryService)
+ local HomeService = require(script.Parent.HomeService)
+@@ -207,5 +208,5 @@
+ 		capsulePrice = Config.Battle.capsule.price,
+ 		capsuleBag = if result then {} else Capture.view(data, battle.wild.pet, blocked==nil,
+-			battle.encounter.completedRounds, battle.encounter.quest, blocked),
++			battle.encounter.completedRounds, battle.encounter.quest, blocked, BoostService.CatchMultiplier(battle.player)),
+ 		events = events,
+ 		actions = actions,
+@@ -632,4 +633,5 @@
+ 		os.clock(), Config.Battle.choiceTimeoutSeconds, function() return rng:NextNumber() end)
+ 	if not enc then return end
++	enc.hooks.catch = function() return BoostService.CatchMultiplier(player) end -- 2x Catch potion
+ 	enc.hooks.bag = ItemBag.new(player.UserId, "wild", function()
+ 		if player.Parent and PlayerDataService.IsReady(player) and not Guard.IsBusy(player) then
+--- a/ServerScriptService.Server.Combat.Capture
++++ b/ServerScriptService.Server.Combat.Capture
+@@ -40,9 +40,10 @@
+         mult=1+tuning.energy*(1-math.clamp(t.energy/t.maxEnergy,0,1))
+     end
++    mult*=t.catch or 1 -- the player's 2x Catch potion; the maximum below still holds
+     return math.clamp(chance*mult,Config.Battle.capsule.minChance,Config.Battle.capsule.maxChance),special,mult
+ end
+-function Capture.state(pet:any,rounds:number,quest:boolean):any
++function Capture.state(pet:any,rounds:number,quest:boolean,catch:number?):any
+     return {kind="wild",species=pet.species,hp=pet.hp,maxHp=pet.stats.maxHp,quest=quest,
+-        rounds=rounds,negative=Effects.negativeCount(pet),energy=pet.energyPct,maxEnergy=100}
++        rounds=rounds,negative=Effects.negativeCount(pet),energy=pet.energyPct,maxEnergy=100,catch=catch}
+ end
+ function Capture.resolve(id:string,t:any,roll:()->number):(boolean,number)
+@@ -61,7 +62,7 @@
+     end
+ end
+-function Capture.view(data:any,pet:any,allowed:boolean,rounds:number?,quest:boolean?,blocked:string?):{any}
++function Capture.view(data:any,pet:any,allowed:boolean,rounds:number?,quest:boolean?,blocked:string?,catch:number?):{any}
+     local rows={}
+-    local state=Capture.state(pet,rounds or 0,quest==true)
++    local state=Capture.state(pet,rounds or 0,quest==true,catch)
+     local base=Balance.captureChance(state.species,state.hp,state.maxHp,state.quest)
+     for _,def in Catalog.ordered do
+--- a/ServerScriptService.Server.Combat.Combat
++++ b/ServerScriptService.Server.Combat.Combat
+@@ -234,5 +234,5 @@
+ 			local wild = Combat.active(assert(target))
+ 			local id = action.capsuleId or "Basic"
+-			local state = Capture.state(wild,capture.rounds or 0,capture.quest)
++			local state = Capture.state(wild,capture.rounds or 0,capture.quest,capture.catch)
+ 			assert(Capture.eligible(id,state) and capture.consume(), "capsule no longer available")
+ 			local success,chance = Capture.resolve(id,state,roll)
+--- a/ServerScriptService.Server.Combat.WildEncounter
++++ b/ServerScriptService.Server.Combat.WildEncounter
+@@ -161,5 +161,5 @@
+ 	elseif action.kind == "capsule" then
+ 		Sessions.move(s, "CaptureSequence")
+-		capture = {quest = enc.quest, rounds=enc.completedRounds, consume = consume}
++		capture = {quest = enc.quest, rounds=enc.completedRounds, consume = consume, catch = enc.hooks.catch and enc.hooks.catch()}
+ 	end
+ 	local outcome = turn(enc, player, wild, action, output, capture)
+--- a/ServerScriptService.Server.Phase18.QuestRewards
++++ b/ServerScriptService.Server.Phase18.QuestRewards
+@@ -60,4 +60,5 @@
+ 	local cash, xp, access = data.cash, data.playerTotalXp, root.interiors[def.interior]
+ 	local undoCapsule: (() -> ())? = nil
++	local credited = due.cash -- what arrived, with the player's Cash boosts
+ 	local ok, problem = pcall(function()
+ 		entry.state, entry.claimedAt = "Claimed", deps.now()
+@@ -69,6 +70,6 @@
+ 			data[def.giftKey][def.giftField] = true
+ 		end
+-		if due.cash > 0 then deps.addCash(player, due.cash) end
+-		assert(data.cash == cash + due.cash, "cash not credited")
++		if due.cash > 0 then credited = (deps.earnCash or deps.addCash)(player, due.cash) or due.cash end
++		assert(data.cash == cash + credited, "cash not credited")
+ 		if due.playerXp > 0 then assert(deps.commitXp(player, due.playerXp), "xp not granted") else deps.save(player) end
+ 	end)
+@@ -83,5 +84,5 @@
+ 	end
+ 	return {
+-		ok = true, code = "Claimed", questId = id, cash = due.cash,
++		ok = true, code = "Claimed", questId = id, cash = credited,
+ 		playerXp = (data.playerTotalXp or 0) - (xp or 0), -- what arrived: nothing at the top level
+ 		capsule = due.capsule, interior = def.interior,
+--- a/ServerScriptService.Server.Phase18.LiveAdapter
++++ b/ServerScriptService.Server.Phase18.LiveAdapter
+@@ -78,5 +78,5 @@
+ 	local rewardDeps = {
+ 		isReady = PlayerData.IsReady, isBusy = Guard.IsBusy, inBattle = inBattle, nearNpc = callbacks.nearNpc,
+-		get = PlayerData.Get, addCash = PlayerState.AddCash, now = unix,
++		get = PlayerData.Get, addCash = PlayerState.AddCash, earnCash = PlayerState.EarnCash, now = unix,
+ 		commitXp = function(player, amount) return Progression.GrantPlayerXp(player, amount, "quest") end,
+ 		save = PlayerData.SaveNow,
+--- a/ReplicatedStorage.Shared.Remotes
++++ b/ReplicatedStorage.Shared.Remotes
+@@ -56,4 +56,6 @@
+ 	-- client -> server: (titleId: string) wear an unlocked name tag (Inventory > Cosmetics)
+ 	"EquipTitle",
++	-- client -> server: (potionId: string) drink one 2x potion from the inventory (BoostService)
++	"UsePotion",
+ }
+ 
+--- a/ReplicatedStorage.Shared.Config
++++ b/ReplicatedStorage.Shared.Config
+@@ -20,3 +20,4 @@
+ 	Luck = require(script.Luck),
+ 	DailyBundle = require(script.DailyBundle),
++	RobuxShop = require(script.RobuxShop),
+ }
+--- a/StarterPlayer.StarterPlayerScripts.Client.Main
++++ b/StarterPlayer.StarterPlayerScripts.Client.Main
+@@ -26,4 +26,6 @@
+ task.spawn(require(Controllers.BattleScreen).Start)
+ task.spawn(require(Controllers.ServerLuckBadge).Start)
++task.spawn(require(Controllers.BoostBadge).Start)
++task.spawn(require(Controllers.VipPerks).Start)
+ task.spawn(require(script.Parent.Krampus).Start)
+ 
+--- a/StarterPlayer.StarterPlayerScripts.Client.Controllers.DesignHud
++++ b/StarterPlayer.StarterPlayerScripts.Client.Controllers.DesignHud
+@@ -151,5 +151,6 @@
+ 		end
+ 		local rate = player:GetAttribute("IncomePerSecond")
+-		H:SetRate(if typeof(rate) == "number" then rate else nil)
++		local boost = player:GetAttribute("CashBoost") -- 2x Cash potion and VIP (BoostService)
++		H:SetRate(if typeof(rate) == "number" then rate * (if typeof(boost) == "number" then boost else 1) else nil)
+ 		local friend = player:GetAttribute("FriendBoostPercent")
+ 		H:SetFriendBoost(if typeof(friend) == "number" then friend else nil)
+@@ -164,4 +165,5 @@
+ 			"Cash",
+ 			"IncomePerSecond",
++			"CashBoost",
+ 			"FriendBoostPercent",
+ 			"PlusBoostPercent",
+@@ -484,4 +486,54 @@
+ 		return "-"
+ 	end
++	-- VIP, potions and Starter Pack: rebuilt when one is bought, used or owned
++	local function robuxKey(snapshot: any): string
++		local parts = {}
++		for _, slot in snapshot.slots do
++			if slot.category == "Potions" or slot.category == "Passes" or slot.id == Config.RobuxShop.starter.id then
++				table.insert(parts, `{slot.id}{slot.owned}{slot.bought}{slot.enabled}`)
++			end
++		end
++		return table.concat(parts, ",")
++	end
++	local function addRobuxProducts(snapshot: any, products: { any })
++		local shop = Config.RobuxShop
++		local byId = {}
++		for _, slot in snapshot.slots do
++			byId[slot.id] = slot
++		end
++		if byId[shop.starter.id] then
++			table.insert(products, {
++				id = shop.starter.id, name = shop.starter.name, group = "starter", robux = shop.starter.robux,
++				speciesId = shop.starter.speciesId, capsules = shop.starter.capsules,
++				potionIcon = shop.Icon(shop.PotionById(shop.starter.potion) :: any), enabled = byId[shop.starter.id].enabled,
++			})
++		end
++		local vip = byId[shop.vip.id]
++		if vip then
++			table.insert(products, {
++				id = shop.vip.id, name = shop.vip.name, group = "vip", robux = shop.vip.robux, bought = vip.bought, enabled = vip.enabled,
++				image = if shop.vip.icon ~= "" then shop.vip.icon else require(ReplicatedStorage.Shared.Config.HudImages).star,
++				sub = "+10% Cash on everything", desc = "Gold name in chat and the VIP area in the lobby.",
++			})
++		end
++		for _, kind in shop.kinds do
++			local items = {}
++			for _, potion in shop.potions do
++				local slot = byId[potion.id]
++				if potion.kind == kind.id and slot then
++					table.insert(items, {
++						id = potion.id, label = potion.label, lifetime = potion.minutes == nil, robux = potion.robux,
++						icon = shop.Icon(potion), owned = slot.owned or 0, bought = slot.bought, enabled = slot.enabled,
++					})
++				end
++			end
++			if #items > 0 then
++				table.insert(products, {
++					id = kind.id, name = kind.name, desc = kind.desc, group = "potions", items = items,
++					c1 = Theme.hex(kind.c1), c2 = Theme.hex(kind.c2),
++				})
++			end
++		end
++	end
+ 	local function refreshShop()
+ 		if Manager.Current ~= "shop" then return end
+@@ -491,5 +543,5 @@
+ 		local capsule = legacy and legacy.capsule
+ 		local canBuy = snapshot and snapshot.section == "ItemShop" and capsule and capsule.canBuy and actions.Ready("buyCapsule")
+-		local key = if snapshot then `{state.section}|{snapshot.slots[1].owned}|{snapshot.slots[1].price}|{capsule and capsule.stock}|{capsule and capsule.reasonCode}|{canBuy}|{pending}|{luckLevel()}|{bundleKey(snapshot)}` else "loading"
++		local key = if snapshot then `{state.section}|{snapshot.slots[1].owned}|{snapshot.slots[1].price}|{capsule and capsule.stock}|{capsule and capsule.reasonCode}|{canBuy}|{pending}|{luckLevel()}|{bundleKey(snapshot)}|{robuxKey(snapshot)}` else "loading"
+ 		if key == shopKey then return end
+ 		shopKey = key
+@@ -502,4 +554,7 @@
+ 				continue
+ 			end
++			if slot.category == "Potions" or slot.category == "Passes" or slot.id == Config.RobuxShop.starter.id then
++				continue -- addRobuxProducts, below
++			end
+ 			local isCapsule = slot.id == "PetCapsule"
+ 			local potion = Config.Luck.PotionById(slot.id)
+@@ -535,4 +590,7 @@
+ 			})
+ 		end
++		if snapshot then
++			addRobuxProducts(snapshot, products)
++		end
+ 		Shop:SetProducts(products)
+ 	end
+@@ -545,5 +603,5 @@
+ 	end)
+ 	game:GetService("MarketplaceService").PromptProductPurchaseFinished:Connect(function(userId, productId, purchased)
+-		if purchased and userId == player.UserId and Config.DailyBundle.IsProduct(productId) then
++		if purchased and userId == player.UserId and (Config.DailyBundle.IsProduct(productId) or Config.RobuxShop.ForProduct(productId)) then
+ 			for _, delay in { 2, 6, 15, 30 } do
+ 				task.delay(delay, StoreController.Refresh)
+@@ -551,5 +609,31 @@
+ 		end
+ 	end)
++	-- potion counts, boosts and passes are attributes the server sets: an open Store follows them
++	local storeRefresh = false
++	player.AttributeChanged:Connect(function(name: string)
++		if (name ~= "VIP" and string.sub(name, 1, 7) ~= "Potion_" and string.sub(name, 1, 6) ~= "Boost_") or storeRefresh then
++			return
++		end
++		storeRefresh = true
++		task.delay(0.3, function()
++			storeRefresh = false
++			if Manager.Current == "shop" then
++				StoreController.Refresh()
++			end
++		end)
++	end)
+ 	Shop.BuyRequested:Connect(function(id: string)
++		-- Roblox's own prompts; everything is granted by the server
++		local shop = Config.RobuxShop
++		local sold: any = if id == shop.vip.id then shop.vip elseif id == shop.starter.id then shop.starter else shop.PotionById(id)
++		if sold then
++			local market = game:GetService("MarketplaceService")
++			if (sold.passId or 0) ~= 0 then
++				market:PromptGamePassPurchase(player, sold.passId)
++			elseif (sold.productId or 0) ~= 0 then
++				market:PromptProductPurchase(player, sold.productId)
++			end
++			return
++		end
+ 		if id == "DailyBundle" then
+ 			local state = StoreController.GetState()
+@@ -875,4 +959,7 @@
+ 			end)
+ 		end
++		Inventory.UsePotion:Connect(function(potionId: string)
++			Remotes.Get("UsePotion"):FireServer(potionId) -- the server answers with a notice and the new count
++		end)
+ 		Manager.Closed:Connect(function(name: string)
+ 			if name == "inventory" then
+@@ -884,5 +971,5 @@
+ 		local capsuleRefresh = false
+ 		player.AttributeChanged:Connect(function(attribute: string)
+-			if string.sub(attribute, 1, 8) ~= "Capsule_" or capsuleRefresh then
++			if (string.sub(attribute, 1, 8) ~= "Capsule_" and string.sub(attribute, 1, 7) ~= "Potion_") or capsuleRefresh then
+ 				return
+ 			end
+--- a/StarterPlayer.StarterPlayerScripts.Client.DesignUI.Screens.ShopPanel
++++ b/StarterPlayer.StarterPlayerScripts.Client.DesignUI.Screens.ShopPanel
+@@ -414,4 +414,73 @@
+ 	end
+ 
++	-- a square picture tile, studded like the bundle's
++	local function tile(parent, o)
++		local t = Html.box(parent, { name = o.name, x = o.x, y = o.y, w = o.w, h = o.h, grad = o.grad, r = 6, b = 4, z = 3 })
++		local inner = Html.make("Frame", t, { Name = "Clip", Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(o.w - 8, o.h - 8), ClipsDescendants = true })
++		Html.studs(inner, 3)
++		return t
++	end
++	local function picture(parent, image, x, y, size)
++		return Html.make("ImageLabel", parent, {
++			Name = "Picture", Image = image, ScaleType = Enum.ScaleType.Fit, BackgroundTransparency = 1,
++			Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(size, size), ZIndex = 4,
++		})
++	end
++
++	-- Starter Pack (2026-12-23): once per account; the server stops listing it after the purchase
++	local function renderStarter(p, y, order)
++		local h = 250
++		local _, face = shell("StarterPack", y, h, "FFE27A", "FF8A3C", order)
++		local pet = Portrait.New(p.speciesId, false)
++		pet.Position, pet.Size, pet.ZIndex, pet.Parent = UDim2.fromOffset(24, 26), UDim2.fromOffset(210, 200), 3, face
++		keep(Html.bob(pet, 2.4, 8))
++		Html.label(face, { text = p.name, ts = 46, stroke = 10, x = 250, y = 10, w = 480, h = 56, ax = "Left", z = 3 })
++		local tiles = {
++			{ top = "x1", name = "Mantis", grad = { "6BE38A", "1E9E57" }, pet = true },
++			{ top = "x" .. p.capsules, name = "Capsules", grad = { "8FE3FF", "2F86E8" }, image = Html.Icons.capsule },
++			{ top = "30 min", name = "2x XP", grad = { "E45CFF", "8A00F0" }, image = p.potionIcon },
++		}
++		for i, t in tiles do
++			local tx = 250 + (i - 1) * 158
++			local box = tile(face, { name = "Tile" .. i, x = tx, y = 94, w = 142, h = 136, grad = t.grad })
++			if t.pet then
++				local mini = Portrait.New(p.speciesId, false)
++				mini.Position, mini.Size, mini.ZIndex, mini.Parent = UDim2.fromOffset(16, 6), UDim2.fromOffset(110, 96), 4, box
++			else
++				picture(box, t.image or "", 24, 8, 94)
++			end
++			Html.label(box, { text = t.name, ts = 22, stroke = 6, x = 2, y = 100, w = 138, h = 30, z = 5 })
++			local top = Html.label(face, { text = t.top, ts = 28, stroke = 7, x = tx - 8, y = 68, w = 158, h = 34, z = 6 })
++			top.TextColor3 = Color3.fromHex("8CFF6A")
++		end
++		buyPlate(face, { x = 760, y = 92, w = 250, h = 84, text = `R$ {p.robux}`, ts = 40 }, p.id, p.enabled == true)
++		Html.label(face, { text = "Once per account", ts = 20, stroke = 5, x = 740, y = 186, w = 290, h = 26, z = 3 })
++		return y + h + 22
++	end
++
++	-- One card per 2x potion: the four versions side by side, each with its own price plate
++	local function renderPotions(p, y, order)
++		local h = 356
++		local _, face = shell("Potions_" .. p.id, y, h, p.c1, p.c2, order)
++		Html.label(face, { text = p.name, ts = 50, stroke = 11, x = 0, y = 8, w = ROW_W, h = 60, z = 3 })
++		Html.label(face, { text = p.desc, ts = 22, stroke = 5, x = 40, y = 66, w = ROW_W - 80, h = 30, z = 3 })
++		for i, item in p.items do
++			local x, w = 26 + (i - 1) * 250, 238
++			local box = tile(face, { name = "Tile_" .. item.id, x = x, y = 104, w = w, h = 158, grad = if item.lifetime then { "FFE27A", "FF9A2E" } else { "4B4A6B", "24213A" } })
++			local pic = picture(box, item.icon, (w - 124) / 2, 4, 124)
++			keep(Html.bob(pic, 2.2 + i * 0.2, 5))
++			Html.label(box, { text = item.label, ts = 26, stroke = 7, x = 4, y = 122, w = w - 8, h = 32, z = 5 })
++			if item.owned > 0 then
++				local have = Html.label(box, { text = "x" .. item.owned, ts = 24, stroke = 6, x = w - 74, y = 6, w = 64, h = 30, ax = "Right", z = 5 })
++				have.TextColor3 = C.Gold
++			end
++			buyPlate(face, {
++				name = "Buy_" .. item.id, x = x, y = 272, w = w, h = 62,
++				text = if item.bought then (if item.lifetime then "OWNED" else "ACTIVE") else `R$ {item.robux}`, ts = 32,
++			}, item.id, item.enabled == true)
++		end
++		return y + h + 22
++	end
++
+ 	function self:SetProducts(list)
+ 		for _, tw in loops do
+@@ -438,6 +507,12 @@
+ 		end
+ 		for _, p in list do
+-			if p.group == "bundle" then
+-				continue
++			if p.group == "starter" then
++				y = renderStarter(p, y, order)
++				order += 1
++			end
++		end
++		for _, p in list do
++			if p.group == "bundle" or p.group == "starter" or p.group == "potions" or p.group == "vip" then
++				continue -- drawn before and after the ordinary rows
+ 			end
+ 			-- only approved Robux products (the Server Luck potions) are shown
+@@ -522,4 +597,23 @@
+ 			y += h + 22
+ 		end
++		for _, p in list do
++			if p.group == "vip" then
++				-- same row as an ordinary product
++				local h = 190
++				local _, face = shell("VIP", y, h, "FFE27A", "F08A1C", order)
++				order += 1
++				local crown = picture(face, p.image, 34, 20, 150)
++				crown.ZIndex = 3
++				keep(Html.bob(crown, 2.4, 8))
++				Html.label(face, { text = p.name, ts = 46, stroke = 10, x = 210, y = 26, w = 520, h = 56, ax = "Left", z = 3 })
++				Html.label(face, { text = p.sub, ts = 26, stroke = 6, color = C.Gold, x = 210, y = 88, w = 540, h = 32, ax = "Left", z = 3 })
++				Html.label(face, { text = p.desc, ts = 20, stroke = 5, x = 210, y = 126, w = 540, h = 28, ax = "Left", z = 3 })
++				buyPlate(face, { x = 770, y = 50, w = 240, h = 84, text = if p.bought then "OWNED" else `R$ {p.robux}`, ts = 38 }, p.id, p.enabled == true)
++				y += h + 22
++			elseif p.group == "potions" then
++				y = renderPotions(p, y, order)
++				order += 1
++			end
++		end
+ 		grid.Size = UDim2.fromOffset(ROW_W, math.max(0, y - 22))
+ 		self._animate = false
+--- a/StarterPlayer.StarterPlayerScripts.Client.UI.InventoryPanel
++++ b/StarterPlayer.StarterPlayerScripts.Client.UI.InventoryPanel
+@@ -246,4 +246,5 @@
+ 	self.TabRequested, self.SlotSelected = Signal.new(), Signal.new()
+ 	self.EquipTitle = Signal.new() -- (titleId) wear a name tag
++	self.UsePotion = Signal.new() -- (potionId) drink a 2x potion
+ 	self.Category, self.Selected, self.View = "All", nil, nil
+ 	self._slots, self._tabs, self._entries, self._conns = {}, {}, {}, {}
+@@ -460,4 +461,6 @@
+ 		if entry and typeof(entry.tagId) == "string" and not entry.equipped then
+ 			self.EquipTitle:Fire(entry.tagId)
++		elseif entry and typeof(entry.potionId) == "string" then
++			self.UsePotion:Fire(entry.potionId)
+ 		end
+ 	end)
+@@ -509,5 +512,11 @@
+ 		local isTag = entry ~= nil and typeof(entry.tagId) == "string"
+ 		self._detailTag.Visible = isTag
+-		self._wear.Root.Visible = isTag
++		local isPotion = entry ~= nil and typeof(entry.potionId) == "string"
++		self._wear.Root.Visible = isTag or isPotion
++		if isPotion then
++			self._wear:SetText("Use")
++			self._wear:SetGrad(G.Green)
++			self._wear:SetEnabled(true)
++		end
+ 		if isTag then
+ 			Html.grad(portrait, "9051D9", "452568")
+@@ -699,4 +708,5 @@
+ 		panel.TabRequested:Destroy()
+ 		panel.EquipTitle:Destroy()
++		panel.UsePotion:Destroy()
+ 		panel.SlotSelected:Destroy()
+ 		panel.CloseRequested:Destroy()
