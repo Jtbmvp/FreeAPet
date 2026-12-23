@@ -34,7 +34,7 @@ local LINES = {
 	accepted = "Bless you... It hides under the hot dunes of the Desert. Capture that Sand Wyrm, and the water will flow again...",
 	active = "Still... so thirsty... The Sand Wyrm is out there in the Desert, drinking what little water is left...",
 	ready = "You caught the Sand Wyrm?! Listen... the springs are bubbling again! I can drink at last!",
-	thanks = "Ahh, I feel alive again! As thanks, I've added my Timer and Desert Capsules to the Traveler's Shop.",
+	thanks = "Ahh, I feel alive again! As thanks, I've added my Timer Capsule to the Traveler's Shop.",
 	menu = "Back again, friend? Thanks to you, I've got water to spare. What can I do for you?",
 	-- (2026-12-18) The villain is the Old Mummy in the Pyramid (ReplicatedStorage.Villains.VillainData.Pyramid).
 	story = {
@@ -260,6 +260,17 @@ if not prompt then
 end
 (prompt :: ProximityPrompt).Triggered:Connect(open)
 ActionRemote.OnServerEvent:Connect(onAction)
+-- B4: close an open dialogue when the player walks off, teleports, dies or enters battle.
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		for player in table.clone(sessions) do
+			if player:GetAttribute("InBattle") or not near(player, D.TALK_DISTANCE + 6) then
+				close(player)
+			end
+		end
+	end
+end)
 Players.PlayerRemoving:Connect(function(player)
 	sessions[player], lastAction[player] = nil, nil
 end)

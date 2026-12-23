@@ -3,6 +3,7 @@
 -- player until they talked to that biome's story NPC (door attributes RequiresNpc / RequiresNpcName,
 -- player attribute NpcMet_<key> set by the server's NpcMet). Local prompt text only: the server
 -- (InteriorDoorsServer) still checks on enter and sends the "talk to ... first" toast.
+-- Phase 18: InteriorAccess_<key> (true/false, server-set) decides instead when it is set.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
@@ -23,12 +24,14 @@ local function refresh(prompt: ProximityPrompt)
 		base = { action = prompt.ActionText, object = prompt.ObjectText }
 		original[prompt] = base
 	end
-	if player:GetAttribute("NpcMet_" .. key) == true then
+	local access = player:GetAttribute("InteriorAccess_" .. key)
+	if access == true or (access == nil and player:GetAttribute("NpcMet_" .. key) == true) then
 		prompt.ActionText, prompt.ObjectText = base.action, base.object
 	else
 		local name = door:GetAttribute("RequiresNpcName")
 		prompt.ActionText = "Locked"
-		prompt.ObjectText = `Talk to the {if type(name) == "string" then name else key} first`
+		local who = if type(name) == "string" then name else key
+		prompt.ObjectText = if access == nil then `Talk to the {who} first` else `Finish the {who}'s quest first`
 	end
 end
 
@@ -44,8 +47,12 @@ local function add(prompt: Instance)
 		local conn = player:GetAttributeChangedSignal("NpcMet_" .. key):Connect(function()
 			refresh(prompt)
 		end)
+		local accessConn = player:GetAttributeChangedSignal("InteriorAccess_" .. key):Connect(function()
+			refresh(prompt)
+		end)
 		prompt.Destroying:Connect(function()
 			conn:Disconnect()
+			accessConn:Disconnect()
 			original[prompt], wired[prompt] = nil, nil
 		end)
 	end

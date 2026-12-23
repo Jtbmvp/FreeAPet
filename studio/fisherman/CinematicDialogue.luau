@@ -6,12 +6,13 @@
 -- little towards the NPC (IKControl), and NPC scripts use CinematicDialogue.eyes() so the NPC looks at the
 -- player's eyes, not the camera. The NPC's line is large white serif text at the top (typewriter), the
 -- answers are a numbered list on the right: gold number + cream text with a soft shadow, no boxes.
--- Pick with a click or the 1-4 keys; Esc / B leaves. Movement and HUD are off while it's open, but the
+-- Pick with a click or tap, the 1-4 keys, or D-pad + A on a controller; Esc / B leaves. Movement and HUD are off while it's open, but the
 -- camera is not fixed: small free-look around the shot (right-drag, touch drag, wheel, pinch, stick).
 --   local d = CinematicDialogue.open({ subject = model, focus = model.Head })
 --   local i = d:ask("Hello there!", { "Hi.", "Bye." }) -- yields; index, or nil when closed
 --   d:close()
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -341,8 +342,13 @@ function CinematicDialogue.open(opts: Options)
 		self.lineSize = math.clamp(math.round(h * 0.052), 20, 60)
 		self.optionSize = math.clamp(math.round(h * 0.036), 16, 40)
 		self.line.TextSize, self.lineShadow.TextSize = self.lineSize, self.lineSize
-		self.lineShadow.Position = UDim2.new(0.5, 2, 0.055, 2)
-		list.Padding = UDim.new(0, math.round(self.optionSize * 0.9))
+		-- The line starts below the Roblox top bar, which would cover its first words.
+		local top = math.max(h * 0.055, GuiService:GetGuiInset().Y + 2)
+		self.line.Position = UDim2.new(0.5, 0, 0, top)
+		self.lineShadow.Position = UDim2.new(0.5, 2, 0, top + 2)
+		-- Touch: the same rows, but each answer is about 40 px tall to tap.
+		self.tapPadding = if UserInputService.TouchEnabled then math.max(0, math.round((38 - self.optionSize) / 2)) else 0
+		list.Padding = UDim.new(0, if self.tapPadding > 0 then 2 else math.round(self.optionSize * 0.9))
 		for _, row in options:GetChildren() do
 			if row:IsA("TextButton") then
 				for _, t in row:GetChildren() do
@@ -378,6 +384,11 @@ function CinematicDialogue.open(opts: Options)
 			end
 		elseif n and self.count and n <= self.count then
 			self:_pick(n)
+		elseif self.count and input.KeyCode == Enum.KeyCode.ButtonA and self.focused then
+			self:_pick(self.focused) -- controller: D-pad moves the highlight, A picks
+		elseif self.count and (input.KeyCode == Enum.KeyCode.DPadDown or input.KeyCode == Enum.KeyCode.DPadUp) then
+			local step = if input.KeyCode == Enum.KeyCode.DPadDown then 1 else -1
+			self.focus(if self.focused then math.clamp(self.focused + step, 1, self.count) else 1)
 		end
 	end))
 	ContextActionService:BindActionAtPriority("CinematicDialogueLeave", function(_, state)
@@ -498,6 +509,15 @@ function CinematicDialogue:ask(text: string, choices: { string }): number?
 	end
 	self.line.MaxVisibleGraphemes, self.lineShadow.MaxVisibleGraphemes = -1, -1
 
+	local highlights: { (boolean) -> () } = {}
+	self.focused = nil
+	self.focus = function(i: number)
+		if self.focused then
+			highlights[self.focused](false)
+		end
+		self.focused = i
+		highlights[i](true)
+	end
 	for i, choice in choices do
 		local row = Instance.new("TextButton")
 		row.Name = "Option" .. i
@@ -507,8 +527,14 @@ function CinematicDialogue:ask(text: string, choices: { string }): number?
 		row.BackgroundTransparency = 1
 		row.AutomaticSize = Enum.AutomaticSize.XY
 		row.Size = UDim2.new()
+		row.Selectable = false -- the controller highlight is handled here, not by Roblox's menu navigation
 		row.Parent = self.options
-		local plain = `{i}. ["{choice}"]`
+		if self.tapPadding > 0 then
+			local tap = Instance.new("UIPadding")
+			tap.PaddingTop, tap.PaddingBottom = UDim.new(0, self.tapPadding), UDim.new(0, self.tapPadding)
+			tap.Parent = row
+		end
+		local plain = `{i}. {choice}`
 		local shadow = Instance.new("TextLabel")
 		shadow.Name = "Shadow"
 		shadow.BackgroundTransparency = 1
@@ -524,7 +550,7 @@ function CinematicDialogue:ask(text: string, choices: { string }): number?
 		label.Position = UDim2.new()
 		label.RichText = true
 		label.TextColor3 = CREAM
-		label.Text = `<font color="{GOLD_HEX}">{i}.</font> ["{choice}"]`
+		label.Text = `<font color="{GOLD_HEX}">{i}.</font> {choice}`
 		label.Parent = row
 		local glow = Instance.new("UIStroke") -- soft dark halo, keeps it readable on bright grass/sky
 		glow.Color = Color3.fromRGB(20, 14, 8)
@@ -534,17 +560,19 @@ function CinematicDialogue:ask(text: string, choices: { string }): number?
 		label.TextTransparency, shadow.TextTransparency = 1, 1
 		tween(label, 0.3, { TextTransparency = 0 }, Enum.EasingStyle.Sine)
 		tween(shadow, 0.3, { TextTransparency = 0.55 }, Enum.EasingStyle.Sine)
-		row.MouseEnter:Connect(function()
-			tween(label, 0.12, { TextColor3 = CREAM_HOVER, Position = UDim2.fromOffset(8, 0) })
-			tween(shadow, 0.12, { Position = UDim2.fromOffset(10, 2) })
-		end)
-		row.MouseLeave:Connect(function()
-			tween(label, 0.12, { TextColor3 = CREAM, Position = UDim2.new() })
-			tween(shadow, 0.12, { Position = UDim2.fromOffset(2, 2) })
-		end)
+		local function highlight(on: boolean)
+			tween(label, 0.12, { TextColor3 = if on then CREAM_HOVER else CREAM, Position = if on then UDim2.fromOffset(8, 0) else UDim2.new() })
+			tween(shadow, 0.12, { Position = if on then UDim2.fromOffset(10, 2) else UDim2.fromOffset(2, 2) })
+		end
+		highlights[i] = highlight
+		row.MouseEnter:Connect(function() highlight(true) end)
+		row.MouseLeave:Connect(function() highlight(false) end)
 		row.Activated:Connect(function()
 			self:_pick(i)
 		end)
+	end
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		self.focus(1)
 	end
 	self.count = #choices
 	self.waiting = true

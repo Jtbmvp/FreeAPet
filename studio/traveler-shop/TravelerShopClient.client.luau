@@ -85,6 +85,8 @@ fit()
 local panel = Html.panel(holder, { name = "TravelerShop", x = 0, y = 0, w = W, h = H, grad = G.Gold, title = D.TITLE })
 local closeButton = Html.closeX(panel.Header, { x = W - 12 - 92, y = 10 })
 local body = panel.Body -- (W - 12) x (H - 120)
+-- (2026-12-22, B11) Without this, a click on empty panel space reaches "Dim" behind it and closes the shop.
+Html.make("TextButton", body.Parent, { Name = "Block", Text = "", AutoButtonColor = false, Selectable = false, Size = UDim2.fromScale(1, 1), ZIndex = 0 })
 
 type Card = { owned: TextLabel, buy: any, lock: Frame, model: Model?, base: CFrame?, center: Vector3? }
 local cards: { [string]: Card } = {}

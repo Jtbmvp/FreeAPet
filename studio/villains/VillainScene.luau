@@ -24,7 +24,20 @@ function M.play(id: string, model: Model, focus: BasePart?, onDialogue: ((any) -
 	if onDialogue then
 		onDialogue(dialogue)
 	end
-	local reached = true
+	task.spawn(function() -- (2026-12-22, B4) teleported away or dead: the scene must not stay on screen
+		local root = model:FindFirstChild("HumanoidRootPart")
+		while root and dialogue:isOpen() do
+			local character = Players.LocalPlayer.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local hrp = character and character:FindFirstChild("HumanoidRootPart")
+			if not humanoid or humanoid.Health <= 0 or not hrp or (hrp.Position - root.Position).Magnitude > D.TALK_DISTANCE + 6 then
+				dialogue:close()
+				return
+			end
+			task.wait(0.25)
+		end
+	end)
+	local reached, challenged = true, false
 	for _, page in villain.scene do
 		if not dialogue:isOpen() or not dialogue:ask(page[1], { page[2] }) then
 			reached = false
@@ -34,7 +47,7 @@ function M.play(id: string, model: Model, focus: BasePart?, onDialogue: ((any) -
 	if reached and dialogue:isOpen() then
 		local pick = dialogue:ask(villain.challenge, D.BATTLE_OPTIONS)
 		if pick == 1 then
-			ChallengeRemote:FireServer(id)
+			challenged = true
 			if dialogue:isOpen() then
 				dialogue:ask(villain.accept, { "(Leave)" })
 			end
@@ -43,6 +56,11 @@ function M.play(id: string, model: Model, focus: BasePart?, onDialogue: ((any) -
 		end
 	end
 	dialogue:close()
+	if challenged then
+		task.delay(0.8, function() -- B2: after CinematicDialogue re-enabled the toast ScreenGui (0.6 s tween)
+			ChallengeRemote:FireServer(id)
+		end)
+	end
 	if onDialogue then
 		onDialogue(nil)
 	end

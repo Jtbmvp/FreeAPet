@@ -240,6 +240,17 @@ if not prompt then
 end
 (prompt :: ProximityPrompt).Triggered:Connect(open)
 ActionRemote.OnServerEvent:Connect(onAction)
+-- B4: close an open dialogue when the player walks off, teleports, dies or enters battle.
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		for player in table.clone(sessions) do
+			if player:GetAttribute("InBattle") or not near(player, D.TALK_DISTANCE + 6) then
+				close(player)
+			end
+		end
+	end
+end)
 Players.PlayerRemoving:Connect(function(player)
 	sessions[player], lastAction[player] = nil, nil
 end)
@@ -261,7 +272,7 @@ if game:GetService("RunService"):IsStudio() then
 			local data = dataOf(player)
 			if data then
 				data[QuestData.SAVE_KEY][D.QUEST_ID] = nil
-				data[D.STATE_KEY], data[D.STOCK_KEY] = nil, nil
+				data[D.STATE_KEY] = nil -- B7: never wipe the capsule inventory
 				local refund = tonumber(a)
 				if refund and refund > 0 then
 					PlayerState.AddCash(player, refund)
