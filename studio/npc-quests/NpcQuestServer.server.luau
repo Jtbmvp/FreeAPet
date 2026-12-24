@@ -76,7 +76,21 @@ local function stageOf(npc: any, entry: any): string
 	return "active"
 end
 
+-- Phase 18: while the new quests run, their Runtime keeps this BindableFunction here. It returns the
+-- panel view (same shape), or nil while the profile loads. The old quests are then neither shown nor advanced.
+local function newQuests(): BindableFunction?
+	return game:GetService("ServerStorage"):FindFirstChild("Phase18QuestPanel") :: BindableFunction?
+end
+
 local function pushState(player: Player)
+	local source = newQuests()
+	if source then
+		local view = source:Invoke(player)
+		if view then
+			StateRemote:FireClient(player, view)
+		end
+		return
+	end
 	local quests = questsOf(player)
 	if not quests then
 		return
@@ -106,6 +120,9 @@ local function notify(player: Player, text: string, kind: string?)
 end
 
 local function addProgress(player: Player, npcId: string, amount: number)
+	if newQuests() then
+		return
+	end
 	local quests = questsOf(player)
 	local npc = QuestData.Npcs[npcId]
 	local entry = quests and quests[npcId]
@@ -243,8 +260,7 @@ local function onItem(player: Player, itemSet: string, index: string, hit: BaseP
 	end
 end
 
--- Captures: wrap the existing outcome entry point (called by BattleService and
--- CarryService only after the pet is confirmed in the save). Pass-through.
+-- Captures (BattleService and CarryService report them only after the pet is confirmed in the save).
 local function onCaptured(player: Player, speciesId: string)
 	local species = Config.Species[speciesId]
 	if not species then
@@ -258,18 +274,31 @@ local function onCaptured(player: Player, speciesId: string)
 	end
 end
 
-local originalOutcome = ProgressionService.Outcome
-ProgressionService.Outcome = function(player: Player, kind: string, level: number, participants, token: string, ...)
-	local ok = originalOutcome(player, kind, level, participants, token, ...)
-	if ok and kind == "capture" then
-		task.defer(function()
-			local record = AnimalService.Get(token)
-			if record and record.speciesId then
-				onCaptured(player, record.speciesId)
-			end
-		end)
+local function onOutcome(player: Player, kind: string, token: string)
+	if kind ~= "capture" then
+		return
 	end
-	return ok
+	task.defer(function()
+		local record = AnimalService.Get(token)
+		if record and record.speciesId then
+			onCaptured(player, record.speciesId)
+		end
+	end)
+end
+
+-- (2026-12-22, B8) Uses ProgressionService.OnOutcome(hook) when that service offers it. Until then, the old
+-- pass-through wrapper keeps captures counting; it goes away by itself, never both at once.
+if type((ProgressionService :: any).OnOutcome) == "function" then
+	(ProgressionService :: any).OnOutcome(onOutcome)
+else
+	local originalOutcome = ProgressionService.Outcome
+	ProgressionService.Outcome = function(player: Player, kind: string, level: number, participants, token: string, ...)
+		local ok = originalOutcome(player, kind, level, participants, token, ...)
+		if ok then
+			onOutcome(player, kind, token)
+		end
+		return ok
+	end
 end
 
 local function setupNpc(npcId: string, model: Model)

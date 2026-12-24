@@ -24,6 +24,7 @@ local BuyRemote = Remotes:WaitForChild("Buy") :: RemoteFunction -- client -> ser
 local M = {}
 local sessions: { [Player]: { root: BasePart, at: number } } = {}
 local lastBuy: { [Player]: number } = {}
+local savePending: { [Player]: boolean } = {}
 
 local function dataOf(player: Player): any
 	local data = PlayerData.Get(player) :: any
@@ -65,7 +66,17 @@ function M.Give(data: any, id: string, n: number)
 	stock[id] = math.clamp((tonumber(stock[id]) or 0) + n, 0, D.MAX_STOCK)
 end
 
+-- (2026-12-22, Phase 18) While the four merchants are open, this old shop sells nothing: it has no stock limit and other
+-- prices. Phase 18 sets the attribute and removes it when switched off, then this shop is back. Owned capsules stay.
+local function replaced(): boolean
+	local folder = ReplicatedStorage:FindFirstChild("Phase18")
+	return folder ~= nil and folder:GetAttribute("Shops") == true
+end
+
 function M.Open(player: Player, root: BasePart)
+	if replaced() then
+		return
+	end
 	local data = dataOf(player)
 	if not data then
 		return
@@ -81,6 +92,19 @@ local function near(player: Player, root: BasePart): boolean
 	return humanoid ~= nil and humanoid.Health > 0 and hrp ~= nil and (hrp.Position - root.Position).Magnitude <= D.SHOP_DISTANCE
 end
 
+-- (2026-12-22, B6) Save soon after a purchase instead of waiting for the autosave. Cash and the capsule are in the
+-- same profile, so one save holds both. A burst of clicks shares one request; leaving saves anyway.
+local function saveSoon(player: Player)
+	if savePending[player] then
+		return
+	end
+	savePending[player] = true
+	task.delay(D.SAVE_DELAY or 1.5, function()
+		savePending[player] = nil
+		PlayerData.SaveNow(player) -- does nothing once the player has left
+	end)
+end
+
 -- currency: nil = Cash, "Robux" = open Roblox's prompt after the same checks (RobuxShopService grants the receipt)
 local function buy(player: Player, itemId: unknown, currency: unknown)
 	if typeof(itemId) ~= "string" or #itemId > 32 or (currency ~= nil and currency ~= "Robux") then
@@ -91,6 +115,9 @@ local function buy(player: Player, itemId: unknown, currency: unknown)
 		return { ok = false, msg = "Slow down!" }
 	end
 	lastBuy[player] = now
+	if replaced() then
+		return { ok = false, msg = "This shop has moved. Visit the new merchants!" }
+	end
 	local data = dataOf(player)
 	local item = D.ById[itemId]
 	local session = sessions[player]
@@ -125,6 +152,7 @@ local function buy(player: Player, itemId: unknown, currency: unknown)
 		return { ok = false, msg = "Not enough Cash.", view = M.View(data) }
 	end
 	data[D.STOCK_KEY][item.id] = owned + 1
+	saveSoon(player)
 	return { ok = true, msg = `+1 {item.name}!`, view = M.View(data) }
 end
 M.Buy = buy -- Studio QA hooks

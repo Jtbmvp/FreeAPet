@@ -44,28 +44,85 @@ task.spawn(function()
 		play(model)
 	end)
 
-	-- (2026-12-18) While talking his head (HeadRoot carries head + hat) turns to the player's eyes, locally;
-	-- the rest of the time MrFrostServer's idle drives it. Blends in and out so it never snaps.
+	-- (2026-12-22, B3) The whole pose has ONE owner, this client: the idle that MrFrostServer used to stream at
+	-- 20 Hz (same formulas) plus the look-at while talking. Slow menacing sway pivoting on the FLOOR (the root is
+	-- at his base, so he never lifts off), a breath that only sinks, now and then a slow head tilt, and every few
+	-- seconds he leans in, raises the claw at you and puffs frost from it. HeadRoot carries head + hat.
 	local root = model:WaitForChild("HumanoidRootPart") :: BasePart
 	local headRoot = model:WaitForChild("HeadRoot") :: BasePart
-	local headPos = root.CFrame:PointToObjectSpace(headRoot.Position)
+	local clawRoot = model:WaitForChild("ClawRoot", 10) :: BasePart?
+	local puff = clawRoot and clawRoot:FindFirstChild("FrostPuff", true) :: ParticleEmitter?
+	local base = root.CFrame -- built on the floor; the server never moves it
+	local headOffset = base:ToObjectSpace(headRoot.CFrame)
+	local clawOffset = clawRoot and base:ToObjectSpace(clawRoot.CFrame)
+	local rng = Random.new()
+	local rad = math.rad
+	local function smooth(x: number): number
+		x = math.clamp(x, 0, 1)
+		return x * x * (3 - 2 * x)
+	end
+
+	local t0 = os.clock()
+	local tilt, turn, tiltGoal, turnGoal = 0, 0, 0, 0
+	local holdUntil, nextTilt = 0, t0 + rng:NextNumber(3, 6)
+	local nextClaw, puffed = t0 + rng:NextNumber(2, 4), false
 	local yaw, pitch, weight = 0, 0, 0
 	RunService.RenderStepped:Connect(function(dt)
-		local eyes = if dialogue then Cinematic.eyes() else nil
-		weight += ((if eyes then 1 else 0) - weight) * (1 - math.exp(-dt * 4))
-		if weight < 0.02 and not eyes then
-			weight = 0
+		if not root.Parent or not headRoot.Parent or (Workspace.CurrentCamera.CFrame.Position - base.Position).Magnitude > 120 then
 			return
 		end
-		local pivot = root.CFrame * headPos
-		if eyes then
-			local d = root.CFrame:VectorToObjectSpace(eyes - pivot)
-			local ty = math.clamp(math.atan2(-d.X, -d.Z), -math.rad(70), math.rad(70))
-			local tp = math.clamp(math.atan2(d.Y, Vector2.new(d.X, d.Z).Magnitude), -math.rad(30), math.rad(25))
-			local a = 1 - math.exp(-dt * 5)
-			yaw += (ty - yaw) * a
-			pitch += (tp - pitch) * a
+		local now = os.clock()
+		local t = now - t0
+		if now >= nextTilt and tiltGoal == 0 then -- lean the head, hold, return
+			tiltGoal = rad(rng:NextNumber(13, 18)) * (if rng:NextNumber() < 0.5 then -1 else 1)
+			turnGoal = rad(rng:NextNumber(-12, 12))
+			holdUntil = now + rng:NextNumber(1.8, 2.6)
+		elseif tiltGoal ~= 0 and now >= holdUntil then
+			tiltGoal, turnGoal = 0, 0
+			nextTilt = now + rng:NextNumber(5, 9)
 		end
-		headRoot.CFrame = CFrame.new(pivot) * root.CFrame.Rotation * CFrame.fromEulerAnglesYXZ(pitch * weight, yaw * weight, 0)
+		local a = 1 - math.exp(-dt * 2.2)
+		tilt += (tiltGoal - tilt) * a
+		turn += (turnGoal - turn) * a
+		-- claw gesture: up 0.9 s, hold 1.4 s (frost puff), down 1.1 s
+		local c = 0
+		if now >= nextClaw then
+			local p = now - nextClaw
+			if p < 0.9 then
+				c = smooth(p / 0.9)
+			elseif p < 2.3 then
+				c = 1
+				if not puffed and puff then
+					puffed = true
+					puff:Emit(28)
+				end
+			elseif p < 3.4 then
+				c = 1 - smooth((p - 2.3) / 1.1)
+			else
+				nextClaw, puffed = now + rng:NextNumber(5, 9), false
+			end
+		end
+		local body = base
+			* CFrame.new(0, (math.sin(t * 1.1) - 1) * 0.02, 0) -- breath: only sinks
+			* CFrame.Angles(math.sin(t * 0.37) * rad(1.6) - rad(3.5) * c, 0, math.sin(t * 0.55) * rad(3))
+		root.CFrame = body
+		if clawRoot and clawOffset then
+			local grasp = c * math.sin(now * 9) * rad(3) -- twitchy fingers while the claw is up
+			clawRoot.CFrame = body * clawOffset * CFrame.Angles(rad(4) * math.sin(t * 0.9) + rad(42) * c + grasp, rad(18) * c, 0)
+		end
+
+		-- While talking his head turns to the player's eyes; it blends with the idle tilt, so it never snaps.
+		local head = body * headOffset
+		local eyes = if dialogue then Cinematic.eyes() else nil
+		weight += ((if eyes then 1 else 0) - weight) * (1 - math.exp(-dt * 4))
+		if eyes then
+			local d = head:PointToObjectSpace(eyes)
+			local ty = math.clamp(math.atan2(-d.X, -d.Z), -rad(70), rad(70))
+			local tp = math.clamp(math.atan2(d.Y, Vector2.new(d.X, d.Z).Magnitude), -rad(30), rad(25))
+			local b = 1 - math.exp(-dt * 5)
+			yaw += (ty - yaw) * b
+			pitch += (tp - pitch) * b
+		end
+		headRoot.CFrame = head * CFrame.Angles(0, turn, tilt):Lerp(CFrame.fromEulerAnglesYXZ(pitch, yaw, 0), weight)
 	end)
 end)

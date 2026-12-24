@@ -21,6 +21,8 @@
 -- talked to that biome's story NPC (player attribute NpcMet_<key>, server-set by ServerScriptService.NpcMet).
 -- Until then: a short toast ("Talk to the <RequiresNpcName> first"), no transition, no teleport.
 -- InteriorLockClient shows the prompt as "Locked" for that player.
+-- Phase 18: while the new quests run, the server sets InteriorAccess_<key> (true/false) and that decides
+-- instead: the interior opens by finishing the NPC's quest. Not set = the rule above.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -52,15 +54,20 @@ local hinted: { [Player]: number } = {}
 -- Door still locked for this player? Sends the hint toast (at most every 2 s) and returns true.
 local function locked(player: Player, door: BasePart): boolean
 	local key = door:GetAttribute("RequiresNpc")
-	if type(key) ~= "string" or player:GetAttribute(NpcMet.Attr(key)) == true then
+	if type(key) ~= "string" then
+		return false
+	end
+	local access = player:GetAttribute("InteriorAccess_" .. key)
+	if access == true or (access == nil and player:GetAttribute(NpcMet.Attr(key)) == true) then
 		return false
 	end
 	local now = os.clock()
 	if now - (hinted[player] or -math.huge) > 2 then
 		hinted[player] = now
 		local name = door:GetAttribute("RequiresNpcName")
+		local who = if type(name) == "string" then name else key
 		pcall(NotifyService.Send, player, {
-			text = `Locked! Talk to the {if type(name) == "string" then name else key} first.`,
+			text = if access == nil then `Locked! Talk to the {who} first.` else `Locked! Finish the {who}'s quest first.`,
 			kind = "info",
 			icon = "info",
 		})
@@ -208,7 +215,6 @@ local function teleport(player: Player, door: BasePart, prompt: ProximityPrompt)
 	busy[player] = nil
 	TransitionRemote:FireClient(player, "arrived", cf)
 end
-
 
 local function wire(prompt: Instance)
 	if not prompt:IsA("ProximityPrompt") or wired[prompt] then
