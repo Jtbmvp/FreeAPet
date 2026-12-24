@@ -1,4 +1,4 @@
-# Free a Pet!
+# Pet Battles!
 
 > Nome provisório: o título do jogo ainda não está decidido.
 

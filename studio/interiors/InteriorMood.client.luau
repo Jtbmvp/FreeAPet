@@ -68,10 +68,10 @@ local ROOMS = { Castle = CASTLE_LAIR, Igloo = LAIR, Cabin = CABIN_LAIR, Pyramid 
 
 local targets: { [string]: Instance? } = {
 	Lighting = Lighting,
-	Atmosphere = Lighting:FindFirstChild("FreeAPetAtmosphere") or Lighting:FindFirstChildOfClass("Atmosphere"),
-	ColorCorrection = Lighting:FindFirstChild("FreeAPetColor") or Lighting:FindFirstChildOfClass("ColorCorrectionEffect"),
-	Bloom = Lighting:FindFirstChild("FreeAPetBloom") or Lighting:FindFirstChildOfClass("BloomEffect"),
-	SunRays = Lighting:FindFirstChild("FreeAPetSunRays") or Lighting:FindFirstChildOfClass("SunRaysEffect"),
+	Atmosphere = Lighting:FindFirstChild("PetBattlesAtmosphere") or Lighting:FindFirstChildOfClass("Atmosphere"),
+	ColorCorrection = Lighting:FindFirstChild("PetBattlesColor") or Lighting:FindFirstChildOfClass("ColorCorrectionEffect"),
+	Bloom = Lighting:FindFirstChild("PetBattlesBloom") or Lighting:FindFirstChildOfClass("BloomEffect"),
+	SunRays = Lighting:FindFirstChild("PetBattlesSunRays") or Lighting:FindFirstChildOfClass("SunRaysEffect"),
 }
 
 local tweens: { Tween } = {}

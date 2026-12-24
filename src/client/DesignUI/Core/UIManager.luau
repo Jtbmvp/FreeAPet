@@ -14,7 +14,7 @@ UIManager.__index = UIManager
 function UIManager.new(env)
 	local self = setmetatable({ Screens = env.Screens, Hud = env.Hud, Dim = env.Dim, Current = nil, Opened = Signal.new(), Closed = Signal.new() }, UIManager)
 	local blur = Instance.new("BlurEffect")
-	blur.Name = "FreeAPetBlur"
+	blur.Name = "PetBattlesBlur"
 	blur.Size = 0
 	blur.Parent = Lighting
 	self.Blur = blur
@@ -45,7 +45,7 @@ function UIManager:Open(name)
 	end
 	Motion.tween(self.Blur, Theme.T.Blur, { Size = scr.NoBlur and 0 or 12 })
 	if not wasOpen then self:_hud(false) end
-	ContextActionService:BindActionAtPriority("FreeAPetClose", function(_, state)
+	ContextActionService:BindActionAtPriority("PetBattlesClose", function(_, state)
 		if state == Enum.UserInputState.Begin and not (scr.BlockClose) then
 			if scr.ManualClose then scr.CloseRequested:Fire() else self:Close() end
 		end
@@ -59,7 +59,7 @@ function UIManager:Close()
 	if not name then return end
 	self.Screens[name]:Close()
 	self.Current = nil
-	ContextActionService:UnbindAction("FreeAPetClose")
+	ContextActionService:UnbindAction("PetBattlesClose")
 	local dim = self.Dim
 	Motion.tween(dim, 0.2, { BackgroundTransparency = 1 }).Completed:Once(function()
 		if not self.Current then dim.Visible = false end

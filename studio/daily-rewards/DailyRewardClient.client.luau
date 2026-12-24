@@ -648,7 +648,7 @@ local TILE_DEFS = {
 }
 
 local function findHud(): Frame?
-	local main = player.PlayerGui:FindFirstChild("FreeAPet")
+	local main = player.PlayerGui:FindFirstChild("PetBattles")
 	local hud = main and main:FindFirstChild("HUD", true)
 	return if hud and hud:IsA("Frame") then hud else nil
 end
@@ -803,7 +803,7 @@ end)
 
 ---------------------------------------------------------------- remotes
 local function popupOpen(): boolean
-	local backdrop = player.PlayerGui:FindFirstChild("FreeAPetPopupsBackdrop")
+	local backdrop = player.PlayerGui:FindFirstChild("PetBattlesPopupsBackdrop")
 	local d = backdrop and backdrop:FindFirstChild("Dim")
 	return d ~= nil and d:IsA("GuiObject") and d.Visible
 end

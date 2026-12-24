@@ -13,7 +13,7 @@ local AssetService = game:GetService("AssetService")
 local RS = game:GetService("ReplicatedStorage")
 
 local SRC = RS.Assets.BattleCapsule
-local RIG = "FreeAPet models_rig_pet_capsule_rig"
+local RIG = "PetBattles models_rig_pet_capsule_rig"
 
 -- mesh id, Blender dims {x,y,z}, Blender bbox centre {x,y,z}; Roblox = (x, z, -y)
 local MESH = {

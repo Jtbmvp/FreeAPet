@@ -41,7 +41,7 @@ local Updates: { Update } = {
 	{
 		title = "Released", version = "v1.0", grad = "Green", image = PHOTO.Forest, icon = "pets",
 		headline = "Pet Battles is out now!",
-		text = "Free a pet, build your base and explore four biomes full of wild friends. Thank you for playing!",
+		text = "Catch pets, build your base and explore four biomes full of wild friends. Thank you for playing!",
 		scene = PHOTO.Kingdom,
 	},
 }

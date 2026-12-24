@@ -157,7 +157,7 @@ end
 -- Welcome: 980 x 500, body 968 x 380
 local welcome = makePanel("TutorialWelcome", 980, 500, G.Gold, "Welcome!", "star")
 local wBody = welcome.Body
-Html.label(wBody, { text = "Welcome to FreeAPet!", ts = 58, font = "Num", stroke = 10, strokeColor = INK2, x = 0, y = 34, w = 968, h = 70 })
+Html.label(wBody, { text = "Welcome to Pet Battles!", ts = 58, font = "Num", stroke = 10, strokeColor = INK2, x = 0, y = 34, w = 968, h = 70 })
 Html.label(wBody, {
 	text = "Want a quick tutorial? It takes about 2 minutes\nand you get a little Cash at the end!",
 	ts = 26, font = "Bold", color = C.Muted, x = 40, y = 118, w = 888, h = 80, wrap = true, lineHeight = 1.1,
@@ -475,7 +475,7 @@ end)
 
 ---------------------------------------------------------------- finding targets
 local function hud(): Instance?
-	local main = player.PlayerGui:FindFirstChild("FreeAPet")
+	local main = player.PlayerGui:FindFirstChild("PetBattles")
 	return main and main:FindFirstChild("HUD", true)
 end
 local function hudChild(name: string): GuiObject?
@@ -825,7 +825,7 @@ local function screenIsFree(): boolean
 		return false
 	end
 	-- The game's own popups (offline earnings "Welcome back!", level up...) go first.
-	local popups = player.PlayerGui:FindFirstChild("FreeAPetPopups")
+	local popups = player.PlayerGui:FindFirstChild("PetBattlesPopups")
 	local popup = popups and popups:FindFirstChild("Popup", true)
 	if popup and popup:IsA("GuiObject") and popup.Visible then
 		return false

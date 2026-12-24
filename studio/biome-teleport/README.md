@@ -24,7 +24,7 @@ Server rules: only these 5 biome names plus `"Base"`; about 3 s cooldown per pla
 workspace attribute or child); the character must be alive. Velocity is set to zero after the move.
 
 Client: the Travel button replaces the HUD's green "Base" button (top centre). The HUD scripts are not
-edited: at runtime the client finds `PlayerGui.FreeAPet...HUD.Base`, hides it (and hides it again if the HUD
+edited: at runtime the client finds `PlayerGui.PetBattles...HUD.Base`, hides it (and hides it again if the HUD
 shows it), and puts a copy of that plate labelled "Travel" in the HUD, following the Base plate's position and
 size (the HUD pins its buttons on wide screens). If no Base plate shows up within 20 s, a fallback green
 Travel button appears at the top centre. The panel has 6 cards (🏠 My Base, ⛲ Lobby, 🌲 Forest, 🏜️ Desert,

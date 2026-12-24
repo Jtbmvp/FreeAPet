@@ -1,4 +1,4 @@
-# Portal de viagem (FreeAPet). Corre com:
+# Portal de viagem (PetBattles). Corre com:
 #   blender -b --factory-startup --python make_portal.py -- <out_dir>
 # 1 unidade = 1 stud. Z para cima. A boca do portal olha para -Y. Origem = chao, centro do portal.
 # Cada objeto vira uma MeshPart no Roblox (cores/material postos no Studio):

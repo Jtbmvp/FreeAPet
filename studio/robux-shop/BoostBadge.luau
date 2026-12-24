@@ -12,7 +12,7 @@ local INK = Color3.fromRGB(20, 22, 28)
 
 function BoostBadge.Start()
 	local player = Players.LocalPlayer
-	local slot = player:WaitForChild("PlayerGui"):WaitForChild("FreeAPet"):WaitForChild("Root"):WaitForChild("Stage"):WaitForChild("HUD"):WaitForChild("LuckSlot")
+	local slot = player:WaitForChild("PlayerGui"):WaitForChild("PetBattles"):WaitForChild("Root"):WaitForChild("Stage"):WaitForChild("HUD"):WaitForChild("LuckSlot")
 	local row = Instance.new("Frame")
 	row.Name = "Boosts"
 	row.BackgroundTransparency = 1

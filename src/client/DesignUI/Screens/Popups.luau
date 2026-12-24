@@ -237,7 +237,7 @@ function Popups:_close()
 end
 
 function Popups:_bindKeys()
-	ContextActionService:BindActionAtPriority("FreeAPetPopup", function(_, state, input)
+	ContextActionService:BindActionAtPriority("PetBattlesPopup", function(_, state, input)
 		if state ~= Enum.UserInputState.Begin then
 			return Enum.ContextActionResult.Sink
 		end
@@ -252,7 +252,7 @@ function Popups:_bindKeys()
 end
 
 function Popups:_unbindKeys()
-	ContextActionService:UnbindAction("FreeAPetPopup")
+	ContextActionService:UnbindAction("PetBattlesPopup")
 end
 
 return Popups
