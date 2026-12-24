@@ -11,6 +11,6 @@ big banner, "Update Log:", text, second picture and "Limited Presents". Both sid
 
 To add an update, copy an entry to the top of `Updates.luau`.
 
-**All the text is sample text.** Entries with `demo = true` show in Studio only. In a real server the button keeps
-saying "No news right now." until at least one entry has no `demo`.
+**Both updates are live**, approved by the owner on 2026-12-24. Entries with `demo = true` show in Studio only. With no live entry, the button says
+"No news right now."
 Pictures: the five map photos Travel uses, and icons from `HudImages`. Nothing new was uploaded.
