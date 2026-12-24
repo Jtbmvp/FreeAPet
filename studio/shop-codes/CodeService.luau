@@ -3,16 +3,21 @@
 -- already used it and the reward are decided here. The mark and the reward go into the profile together, with no
 -- yield between them, so a code is paid once per account.
 --   data.codes[CODE] = unix time it was used
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Capsules = require(ReplicatedStorage.Shared.Combat.Capsules)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Shop = require(ReplicatedStorage.Shared.Config.RobuxShop)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RewardData = require(ReplicatedStorage:WaitForChild("DailyRewards"):WaitForChild("RewardData") :: ModuleScript) :: any
+local AnimalService = require(script.Parent.AnimalService)
 local BoostService = require(script.Parent.BoostService)
 local CodeList = require(script.Parent.CodeList)
 local GlobalCodes = require(script.Parent.GlobalCodes)
+local HomeService = require(script.Parent.HomeService)
 local Guard = require(script.Parent.PlayerMutationGuard)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
@@ -36,11 +41,14 @@ end
 
 local function describe(code: CodeList.Code): string
 	local parts = {}
+	if code.pet then
+		table.insert(parts, `{Config.Species[code.pet].displayName} Lv {code.petLevel or 1}`)
+	end
 	if code.cash then
 		table.insert(parts, `${commas(code.cash)}`)
 	end
 	if code.capsules then
-		table.insert(parts, plural(code.capsules, "Capsule"))
+		table.insert(parts, plural(code.capsules, Capsules.byId[Capsules.legacy[code.capsuleType or "PetCapsule"]].name))
 	end
 	if code.spins then
 		table.insert(parts, plural(code.spins, "Wheel Spin"))
@@ -55,13 +63,21 @@ local function describe(code: CodeList.Code): string
 	return table.concat(parts, " + ")
 end
 
--- No yields.
-local function grant(player: Player, data: any, code: CodeList.Code)
+-- No yields. `pet` was created by Redeem, before the code was marked as used.
+local function grant(player: Player, data: any, code: CodeList.Code, pet: AnimalService.AnimalRecord?)
+	if pet and not HomeService.Receive(player, pet) then
+		HomeService.Store(player, pet)
+	end
 	if code.cash then
 		PlayerStateService.AddCash(player, code.cash) -- as written: a 2x potion does not double it
 	end
-	if code.capsules then
-		data.capsules = (tonumber(data.capsules) or 0) + code.capsules
+	if code.capsules and code.capsuleType then
+		if type(data.capsuleStock) ~= "table" then
+			data.capsuleStock = {}
+		end
+		data.capsuleStock[code.capsuleType] = (tonumber(data.capsuleStock[code.capsuleType]) or 0) + code.capsules
+	elseif code.capsules then
+		data.capsules = (tonumber(data.capsules) or 0) + code.capsules -- the Basic ones have their own counter
 	end
 	if code.spins then
 		local wheel = data[RewardData.SAVE_WHEEL]
@@ -91,7 +107,7 @@ local function find(name: string): CodeList.Code?
 	return if listed and (listed.live or RunService:IsStudio()) then listed else nil
 end
 
--- "ok" (with the reward's text) | "invalid" | "expired" | "used" | "wait" | "busy"
+-- "ok" (with the reward's text) | "invalid" | "expired" | "used" | "wait" | "busy" | "full" (no room for the pet: the code stays unused)
 function CodeService.Redeem(player: Player, text: unknown): (string, string?)
 	local at = os.clock()
 	local mine = tries[player] or { last = -math.huge, misses = 0, lockedUntil = 0 }
@@ -129,8 +145,26 @@ function CodeService.Redeem(player: Player, text: unknown): (string, string?)
 		return "expired"
 	end
 	mine.misses = 0
+	local pet: AnimalService.AnimalRecord? = nil
+	if code.pet then
+		if not HomeService.CanAcquire(player) then
+			return "full"
+		end
+		pet = AnimalService.Restore(HttpService:GenerateGUID(false), {
+			speciesId = code.pet,
+			size = 1,
+			slot = 0,
+			level = code.petLevel or 1,
+			xp = 0,
+			location = "Inventory",
+			origin = { ownerUserId = player.UserId, ownerName = player.DisplayName, capturedAt = os.time(), place = "Code" },
+		} :: any, player.UserId)
+		if not pet then
+			return "busy"
+		end
+	end
 	used[name] = os.time()
-	grant(player, data, code)
+	grant(player, data, code, pet)
 	return "ok", describe(code)
 end
 
@@ -163,7 +197,7 @@ function CodeService.List(): { any }
 	return list
 end
 
--- raw = { name, cash?, capsules?, spins?, xp?, potions?, days? }. Saving turns the code on.
+-- raw = { name, cash?, capsules?, capsuleType?, pet?, petLevel?, spins?, xp?, potions?, days? }. Saving turns the code on.
 function CodeService.Save(raw: unknown): (boolean, string)
 	if type(raw) ~= "table" then
 		return false, "Invalid code."
@@ -179,6 +213,7 @@ function CodeService.Save(raw: unknown): (boolean, string)
 	end
 	local code, problem = GlobalCodes.Check({
 		live = true, cash = from.cash, capsules = from.capsules, spins = from.spins, xp = from.xp, potions = from.potions,
+		capsuleType = from.capsuleType, pet = from.pet, petLevel = from.petLevel,
 		expires = if days then os.time() + days * 86400 else nil,
 	})
 	if not code then
@@ -217,6 +252,8 @@ function CodeService.Start()
 	for name, code in CodeList do
 		-- a typing mistake in the list fails here, not in a player's hands
 		assert(GlobalCodes.CleanName(name) == name, `bad code name {name}`)
+		assert(not code.capsuleType or GlobalCodes.CapsuleOk(code.capsuleType), `code {name}: unknown capsule`)
+		assert(not code.pet or Config.Species[code.pet], `code {name}: unknown pet`)
 		for _, id in code.potions or {} do
 			local potion = Shop.PotionById(id)
 			assert(potion and potion.minutes, `code {name}: unknown potion {id}`)

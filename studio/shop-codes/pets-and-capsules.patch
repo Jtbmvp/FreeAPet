@@ -1,0 +1,239 @@
+--- StarterPlayerScripts/Client/DesignUI/Screens/AdminPanel
++++ StarterPlayerScripts/Client/DesignUI/Screens/AdminPanel
+@@ -7,6 +7,8 @@
+ local Html = require(Core.Html)
+ local Signal = require(Core.Signal)
+ local Config = require(ReplicatedStorage.Shared.Config)
++local Capsules = require(ReplicatedStorage.Shared.Combat.Capsules)
++local Portrait = require(script.Parent.Parent.Parent.UI.PetPortrait)
+ 
+ local C, G = Theme.Colors, Theme.Grad
+ local TABS = {
+@@ -328,13 +330,16 @@
+ 	-- Codes for the Store, in every server. The server checks every value (GlobalCodes).
+ 	page = pages.Codes
+ 	local FIELDS = {
+-		{ "cash", "Cash", 0, 100 }, { "capsules", "Capsules", 288, 100 },
+-		{ "spins", "Wheel spins", 0, 200 }, { "xp", "Player XP", 288, 200 },
++		{ "cash", "Cash", 0, 91, 180 }, { "spins", "Wheel spins", 190, 91, 180 }, { "xp", "Player XP", 380, 91, 180 },
++		{ "capsules", "Capsules", 0, 182, 130 }, { "petLevel", "Pet level", 430, 273, 130, "1" },
+ 	}
+ 	local LENGTHS = { 0, 30, 60, 90 } -- minutes of a 2x potion; 0 = none
+ 	local fields, potions = {}, {}
+-	Html.label(page, { text = "Code", ts = 24, stroke = 5, x = 0, y = 0, w = 300, h = 30, ax = "Left" })
+-	local codeName = input(page, { name = "CodeName", x = 0, y = 32, w = 412, hint = "NAME" })
++	local function caption(text, x, y, w)
++		return Html.label(page, { text = text, ts = 22, stroke = 5, x = x, y = y, w = w, h = 26, ax = "Left" })
++	end
++	caption("Code", 0, 0, 300)
++	local codeName = input(page, { name = "CodeName", x = 0, y = 26, w = 412, hint = "NAME" })
+ 	codeName:GetPropertyChangedSignal("Text"):Connect(function()
+ 		local clean = string.sub(string.upper((string.gsub(codeName.Text, "%s", ""))), 1, 24)
+ 		if clean ~= codeName.Text then
+@@ -342,17 +347,132 @@
+ 		end
+ 	end)
+ 	for _, field in FIELDS do
+-		Html.label(page, { text = field[2], ts = 24, stroke = 5, x = field[3], y = field[4], w = 272, h = 30, ax = "Left" })
+-		fields[field[1] ] = input(page, { name = "Code_" .. field[1], x = field[3], y = field[4] + 32, w = 272, hint = "0" })
++		caption(field[2], field[3], field[4], field[5])
++		fields[field[1] ] = input(page, { name = "Code_" .. field[1], x = field[3], y = field[4] + 26, w = field[5], hint = field[6] or "0" })
++	end
++
++	-- What the capsules and the pet are: each button opens a list with pictures over "All codes".
++	local chosen = { capsule = "PetCapsule", pet = nil }
++	local codesSide = {} -- hidden while a list is open
++	local pickers, openPicker = {}, nil
++	local function closePicker()
++		if openPicker then
++			openPicker.Visible = false
++			openPicker = nil
++		end
++		for _, item in codesSide do
++			item.Visible = true
++		end
++	end
++	-- choices: { { value, name, grad, order, draw(parent) } }
++	local function picker(key, title, choices, pick)
++		if openPicker and openPicker == pickers[key] then
++			closePicker()
++			return
++		end
++		closePicker()
++		local host = pickers[key]
++		if not host then
++			host = Html.make("Frame", page, { Name = "Choose" .. key, Position = UDim2.fromOffset(584, 0), Size = UDim2.fromOffset(550, 556) })
++			pickers[key] = host
++			Html.label(host, { text = title, ts = 24, stroke = 5, x = 0, y = 0, w = 400, h = 48, ax = "Left" })
++			button(host, { name = "Back", x = 410, y = 0, w = 130, h = 48, text = "BACK", ts = 20, grad = G.Grey }).Activated:Connect(closePicker)
++			local cells = Html.make("ScrollingFrame", host, {
++				Name = "Choices", Position = UDim2.fromOffset(0, 60), Size = UDim2.fromOffset(550, 496), CanvasSize = UDim2.new(),
++				AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 10,
++			})
++			Html.make("UIGridLayout", cells, { CellSize = UDim2.fromOffset(170, 140), CellPadding = UDim2.fromOffset(10, 12), SortOrder = Enum.SortOrder.LayoutOrder })
++			for _, choice in choices() do
++				local cell = button(cells, { name = choice.name, w = 170, h = 140, order = choice.order, grad = choice.grad })
++				choice.draw(cell.Content)
++				Html.label(cell.Content, { name = "Name", text = choice.name, ts = 17, stroke = 5, x = 8, y = 104, w = 154, h = 26, z = 3 }).TextScaled = true
++				cell.Activated:Connect(function()
++					pick(choice.value)
++					closePicker()
++				end)
++			end
++		end
++		for _, item in codesSide do
++			item.Visible = false
++		end
++		host.Visible, openPicker = true, host
+ 	end
+-	Html.label(page, { text = "2x potions (click to change the time)", ts = 24, stroke = 5, x = 0, y = 300, w = 560, h = 30, ax = "Left" })
++	local function portrait(parent, id, x, y, size)
++		local art = Portrait.New(id)
++		art.Position, art.Size, art.ZIndex = UDim2.fromOffset(x, y), UDim2.fromOffset(size, size), 2
++		art.Parent = parent
++	end
++
++	caption("Capsule type", 140, 182, 420)
++	local capsuleButton = button(page, { name = "CapsuleType", x = 140, y = 208, w = 420, text = "", ts = 21, grad = G.Cyan })
++	local capsuleIcon = Html.make("ImageLabel", capsuleButton.Content, { Name = "Icon", Position = UDim2.fromOffset(12, 6), Size = UDim2.fromOffset(52, 52), ScaleType = Enum.ScaleType.Fit })
++	local function showCapsule(storage)
++		local entry = Capsules.byId[Capsules.legacy[storage] ] or Capsules.byId.Basic
++		chosen.capsule = entry.storage
++		capsuleButton:SetText(string.upper(string.gsub(entry.name, " Capsule$", "")))
++		capsuleIcon.Image = entry.icon
++	end
++	showCapsule("PetCapsule")
++	capsuleButton.Activated:Connect(function()
++		picker("Capsule", "Choose the capsule", function()
++			local list = {}
++			for i, entry in Capsules.ordered do
++				if not entry.biome or Config.Biomes[entry.biome] then -- the others belong to biomes that do not exist yet
++					table.insert(list, { value = entry.storage, name = string.gsub(entry.name, " Capsule$", ""), order = i, grad = G.Grey, draw = function(parent)
++						Html.make("ImageLabel", parent, { Name = "Picture", Image = entry.icon, ScaleType = Enum.ScaleType.Fit, Position = UDim2.fromOffset(38, 10), Size = UDim2.fromOffset(94, 94), ZIndex = 2 })
++					end })
++				end
++			end
++			return list
++		end, function(storage)
++			showCapsule(storage)
++			if fields.capsules.Text == "" then
++				fields.capsules.Text = "1"
++			end
++		end)
++	end)
++
++	caption("Pet", 0, 273, 420)
++	local petButton = button(page, { name = "CodePet", x = 0, y = 299, w = 420, text = "", ts = 21, grad = G.Grey })
++	local function showPet(id)
++		local species = id and Config.Species[id]
++		chosen.pet = if species then id else nil
++		petButton:SetText(if species then string.upper(species.displayName) else "NO PET (CLICK TO CHOOSE)")
++		petButton:SetGrad(if species then Theme.Rarity[species.rarity] or G.Grey else G.Grey)
++		local old = petButton.Content:FindFirstChild("PetPortrait")
++		if old then
++			old:Destroy()
++		end
++		if species then
++			portrait(petButton.Content, id, 12, 4, 56)
++		end
++	end
++	showPet(nil)
++	petButton.Activated:Connect(function()
++		picker("Pet", "Choose the pet", function()
++			local list = { { name = "No pet", order = -1, grad = G.RedBtn, draw = function(parent)
++				Html.label(parent, { text = "X", ts = 60, stroke = 8, x = 0, y = 12, w = 170, h = 90, z = 2 })
++			end } }
++			for id, species in Config.Species do
++				table.insert(list, {
++					value = id, name = species.displayName, grad = Theme.Rarity[species.rarity] or G.Grey,
++					order = (GROUPS[species.biome or "Neutral"] or 9) * 100 + Config.Rarities[species.rarity].order,
++					draw = function(parent)
++						portrait(parent, id, 36, 8, 98)
++					end,
++				})
++			end
++			return list
++		end, showPet)
++	end)
++	caption("2x potions (click to change the time)", 0, 364, 560)
+ 	local function showPotion(kind)
+ 		local potion = potions[kind]
+ 		potion.plate:SetText(`{kind}: {if potion.minutes == 0 then "NO" else `{potion.minutes} MIN`}`)
+ 		potion.plate:SetGrad(if potion.minutes == 0 then G.Grey else G.Green)
+ 	end
+ 	for i, kind in { "Cash", "Catch", "XP" } do
+-		potions[kind] = { minutes = 0, plate = button(page, { name = "Potion" .. kind, x = (i - 1) * 190, y = 332, w = 180, text = kind, ts = 21, grad = G.Grey }) }
++		potions[kind] = { minutes = 0, plate = button(page, { name = "Potion" .. kind, x = (i - 1) * 190, y = 390, w = 180, text = kind, ts = 21, grad = G.Grey }) }
+ 		potions[kind].plate.Activated:Connect(function()
+ 			local at = table.find(LENGTHS, potions[kind].minutes) or 1
+ 			potions[kind].minutes = LENGTHS[at % #LENGTHS + 1]
+@@ -360,8 +480,8 @@
+ 		end)
+ 		showPotion(kind)
+ 	end
+-	Html.label(page, { text = "Ends after (days, empty = never)", ts = 24, stroke = 5, x = 0, y = 400, w = 560, h = 30, ax = "Left" })
+-	local codeDays = input(page, { name = "CodeDays", x = 0, y = 432, w = 180, hint = "Never" })
++	caption("Ends after (days, empty = never)", 0, 455, 560)
++	local codeDays = input(page, { name = "CodeDays", x = 0, y = 481, w = 180, hint = "Never" })
+ 	-- code = nil clears the form
+ 	local function fillForm(name, code)
+ 		code = code or {}
+@@ -369,6 +489,9 @@
+ 		for id, box in fields do
+ 			box.Text = if code[id] then string.format("%d", code[id]) else ""
+ 		end
++		showCapsule(code.capsuleType or "PetCapsule")
++		showPet(code.pet)
++		closePicker()
+ 		for kind, potion in potions do
+ 			potion.minutes = 0
+ 			for _, id in code.potions or {} do
+@@ -380,11 +503,11 @@
+ 		end
+ 		codeDays.Text = if code.expires then tostring(math.max(1, math.ceil((code.expires - os.time()) / 86400))) else ""
+ 	end
+-	button(page, { name = "CodeClear", x = 426, y = 32, w = 134, text = "CLEAR", ts = 22, grad = G.Grey }).Activated:Connect(function()
++	button(page, { name = "CodeClear", x = 426, y = 26, w = 134, text = "CLEAR", ts = 22, grad = G.Grey }).Activated:Connect(function()
+ 		fillForm("")
+ 	end)
+-	button(page, { name = "CodeSave", x = 194, y = 432, w = 366, text = "SAVE AND TURN ON", ts = 24, grad = G.Blue }).Activated:Connect(function()
+-		local code = { name = codeName.Text, potions = {} }
++	button(page, { name = "CodeSave", x = 194, y = 481, w = 366, text = "SAVE AND TURN ON", ts = 24, grad = G.Blue }).Activated:Connect(function()
++		local code = { name = codeName.Text, potions = {}, capsuleType = chosen.capsule, pet = chosen.pet }
+ 		for id, box in fields do
+ 			local text = string.gsub(box.Text, "[%s,]", "")
+ 			code[id] = if text == "" then nil else tonumber(text) or -1 -- not a number: the server says so
+@@ -398,12 +521,13 @@
+ 		code.days = if days == "" then nil else tonumber(days) or -1
+ 		self.Action:Fire("codeSave", nil, code)
+ 	end)
+-	Html.label(page, { text = "Works in every server, once per player.", ts = 19, font = "Body", color = C.Muted2, x = 0, y = 510, w = 560, h = 28, ax = "Left" })
+-	Html.label(page, { text = "All codes", ts = 24, stroke = 5, x = 584, y = 0, w = 300, h = 30, ax = "Left" })
++	table.insert(codesSide, Html.label(page, { text = "Every server, once per player", ts = 17, font = "Body", color = C.Muted2, x = 730, y = 0, w = 390, h = 28, ax = "Right" }))
++	table.insert(codesSide, caption("All codes", 584, 0, 140))
+ 	local codeList = Html.make("ScrollingFrame", page, {
+ 		Name = "CodeList", Position = UDim2.fromOffset(584, 32), Size = UDim2.fromOffset(550, 524), CanvasSize = UDim2.new(),
+ 		AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 10,
+ 	})
++	table.insert(codesSide, codeList)
+ 	Html.make("UIListLayout", codeList, { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder })
+ 	local STATES = { on = { "ON", G.Green }, off = { "OFF", G.Grey }, ended = { "ENDED", G.Orange } }
+ 	function self:SetCodes(list)
+--- StarterPlayerScripts/Client/DesignUI/Screens/ShopPanel
++++ StarterPlayerScripts/Client/DesignUI/Screens/ShopPanel
+@@ -1,6 +1,6 @@
+ -- Shop + Codes: 1:1 from the HTML's "Painel Shop + Codes" (left:410 top:100 1100x880).
+ -- SetProducts(list): { id, name, sub, price, c1, c2, icon | placeholder, flagText, desc, owned, buyLabel, note, enabled }
+--- Signals: BuyRequested(id), RedeemRequested(code). SetCodeState("idle"|"empty"|"checking"|"ok"|"invalid"|"expired"|"used"|"wait"|"busy", reward?)
++-- Signals: BuyRequested(id), RedeemRequested(code). SetCodeState("idle"|"empty"|"checking"|"ok"|"invalid"|"expired"|"used"|"wait"|"busy"|"full", reward?)
+ local GuiService = game:GetService("GuiService")
+ local TweenService = game:GetService("TweenService")
+ local UserInputService = game:GetService("UserInputService")
+@@ -29,6 +29,7 @@
+ 	used = { "You already used this code", C.Warn },
+ 	wait = { "Too many tries. Wait a minute.", C.Warn },
+ 	busy = { "Your save is busy, try again in a second", C.Warn },
++	full = { "No room for the pet. Free a slot first!", C.Warn },
+ }
+ 
+ -- Restyle (2026-12-23): rounded banners. Html.corner keeps the HUD's corners at 6 px;

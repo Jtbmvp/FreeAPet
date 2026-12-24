@@ -8,6 +8,8 @@ local MessagingService = game:GetService("MessagingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Capsules = require(ReplicatedStorage.Shared.Combat.Capsules)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Shop = require(ReplicatedStorage.Shared.Config.RobuxShop)
 local CodeList = require(script.Parent.CodeList)
 
@@ -35,6 +37,12 @@ function GlobalCodes.CleanName(text: unknown): string?
 	return if #name >= 3 and #name <= GlobalCodes.MAX_NAME and name:match("^[%u%d]+$") then name else nil
 end
 
+-- Only capsules that can be used: those of a biome the game does not have yet are left out.
+function GlobalCodes.CapsuleOk(storage: unknown): boolean
+	local entry = type(storage) == "string" and Capsules.byId[Capsules.legacy[storage]]
+	return if entry then entry.biome == nil or (Config.Biomes :: any)[entry.biome] ~= nil else false
+end
+
 -- A clean copy with only known fields inside their limits; nil and the reason when something is wrong.
 function GlobalCodes.Check(raw: unknown): (Code?, string)
 	if type(raw) ~= "table" then
@@ -52,6 +60,23 @@ function GlobalCodes.Check(raw: unknown): (Code?, string)
 			code[field] = n
 			any = true
 		end
+	end
+	if code.capsules and from.capsuleType ~= nil and from.capsuleType ~= "PetCapsule" then
+		if not GlobalCodes.CapsuleOk(from.capsuleType) then
+			return nil, "Unknown capsule."
+		end
+		code.capsuleType = from.capsuleType
+	end
+	if from.pet ~= nil then
+		if type(from.pet) ~= "string" or not Config.Species[from.pet] then
+			return nil, "Unknown pet."
+		end
+		local level, max = if from.petLevel == nil then 1 else from.petLevel, Config.Progression.pet.maxLevel
+		if type(level) ~= "number" or level % 1 ~= 0 or level < 1 or level > max then
+			return nil, `Pet level: 1 to {max}.`
+		end
+		code.pet, code.petLevel = from.pet, level
+		any = true
 	end
 	if from.potions ~= nil then
 		if type(from.potions) ~= "table" or #from.potions > #Shop.kinds then

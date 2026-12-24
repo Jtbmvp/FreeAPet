@@ -38,3 +38,13 @@ The Store's "less plastic" restyle dropped the card from ShopPanel by accident; 
 server were still there. `restore-card.patch` puts it back in the new style (apply it to the restyled ShopPanel).
 By the owner's request the present now hops, squashes and shakes, with a warm light shining out of it. With reduced motion it stands still.
 Checked in a Studio playtest with a disposable save: wrong code refused, right code paid once, used code refused. Not checked on a phone.
+
+## Codes that give a pet, and any capsule (2026-12-24)
+
+Admin panel > Codes: **Capsule type** and **Pet** open a list with pictures; **Pet level** is 1 to 30 (empty = 1). One pet per code.
+
+- Saved as `capsuleType` (save key; left out = Basic), `pet` (species id) and `petLevel`. GlobalCodes checks all three.
+- Capsules of biomes the game does not have yet (Celestial Kingdom, Underworld) cannot be chosen.
+- No room for the pet: the Store says so and the code stays unused, nothing is given.
+- `pets-and-capsules.patch` = the edits to AdminPanel and ShopPanel.
+- Checked with the real CodeService and GlobalCodes on in-memory saves (120 checks). Not checked in a playtest.

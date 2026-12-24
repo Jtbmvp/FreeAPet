@@ -3,13 +3,18 @@
 -- To make a code work in the published game: live = true. While it is false the code works only in Studio.
 -- To end one: put a date in `expires`, or live = false. Never reuse an old name: who used it cannot use it again.
 -- Admins can also make codes, and turn these on or off, in the Admin panel (Codes): see GlobalCodes.
---   cash = Cash          capsules = Basic Pet Capsules      spins = extra Lucky Wheel spins
+--   cash = Cash          capsules = how many Pet Capsules   spins = extra Lucky Wheel spins
+--   capsuleType = which capsule, its save key in Shared.Combat.Capsules ("FrostCapsule"); left out = Basic
+--   pet = a species id of Config.Species, petLevel = its level (left out = 1): one pet per code
 --   potions = { "Cash30", "XP30", ... } ids of Shared.Config.RobuxShop.potions (timed ones only)
 -- Names: capital letters and numbers, up to 24.
 export type Code = {
 	live: boolean,
 	cash: number?,
 	capsules: number?,
+	capsuleType: string?,
+	pet: string?,
+	petLevel: number?,
 	spins: number?,
 	xp: number?, -- player XP
 	potions: { string }?,
