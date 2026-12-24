@@ -1,24 +1,24 @@
-# Tutorial opcional (MIDAS, 2026-11-30)
+# Tutorial (rebuilt 2026-12-24)
 
-## Ficheiros → Studio
-- `TutorialServer.server.luau` → `ServerScriptService.TutorialServer` (Script).
-- `TutorialClient.client.luau` → `StarterPlayer.StarterPlayerScripts.TutorialClient` (LocalScript).
-- `ReplicatedStorage.Tutorial.Remotes.{State, Request}` (RemoteEvent) e `ReplicatedStorage.Tutorial.Replay` (BindableEvent). O servidor cria os remotes se faltarem.
-- Replay: botão TUTORIAL no cabeçalho das Settings (`DesignUI/Screens/SettingsPanel.luau` → `Changed("tutorial")` → `Controllers/DesignHud.luau` dispara `Tutorial.Replay`).
+## Files -> Studio
+- `TutorialClient.client.luau` -> `StarterPlayer.StarterPlayerScripts.TutorialClient` (LocalScript)
+- `TutorialServer.server.luau` -> `ServerScriptService.TutorialServer` (Script)
+- `ReplicatedStorage.Tutorial.Remotes.{State, Request}` and `ReplicatedStorage.Tutorial.Replay` (Settings > TUTORIAL)
+- `StarterPick.replaced.luau`: the newer starter screen (living pets on coloured cards) that was in the place. The owner asked
+  for the old one back, so the place now runs `src/client/DesignUI/Screens/StarterPick.luau`. Kept only as a backup.
 
-## Fluxo
-1. Na primeira entrada, depois do starter e quando o ecrã está livre (sem popup do jogo, Daily, batalha, menu ou Travel), aparece o popup "Welcome!" com START TUTORIAL / SKIP. O SKIP marca o tutorial como feito.
-2. Cinco passos (~1-2 min), cada um com cartão, anel pulsante + seta de blocos no botão do HUD e/ou seta 3D aos blocos (dourada, contorno escuro, a saltar) + rasto de chevrons no chão, e avanço automático:
-   1. Travel to the Forest: anel no Travel e depois no cartão Forest; avança com `Zone` ≠ Base.
-   2. Catch a wild pet: beam, seta e Highlight no selvagem mais próximo; avança com o resultado `captured` do remote `Battle`.
-   3. Back to your base: anel no Travel e no cartão Lobby (até `Zone` = Base), depois seta 3D + rasto de chevrons até `Map.Bases.Base_<PlotIndex>`; avança com `InOwnBase`.
-   4. Pets earn Cash: anel no CashBlock; avança quando `Cash` sobe.
-   5. Daily Reward: anel no botão MIDAS_Daily; avança quando o painel abre.
-3. "You're ready!": o servidor paga $2500 uma única vez.
+## Flow
+1. Starter pick, then on a quiet screen the question: START TUTORIAL or SKIP.
+2. Ten steps, one short line at a time, no arrows (a thin bar, an outline that glides between buttons, dots on the ground):
+   Travel to the Forest, find an Acorn Squirrel, battle it and catch it when weak, Cash, team, Daily Rewards, Lucky Wheel,
+   Store, News, Quests and Index.
+3. "You're ready!" and the one-time reward ($2,500 base, before boosts).
+4. Later, one-time tips: a lost fight, Trade, PvP, the Desert. Only for players who finished the tutorial.
 
-O cartão esconde-se em batalha e com o painel de Travel ou o Daily aberto. O "SKIP TUTORIAL" está sempre visível.
+A battle capture goes to the base by itself. With `Config.Battle.enabled = false` (live servers today) there is no battle: the step
+says "Press E to catch it, and stay close" and the pet has to be carried home. Three failed fights move the tutorial on.
 
-## Servidor
-- Perfil: `data.tutorial = { done, rewarded }` (PlayerDataService, `SaveNow`).
-- `complete` só paga se houve `start` nesta sessão há pelo menos 20 s, se `rewarded` é false e se não há outra operação no perfil.
-- Studio: `ServerStorage.TutorialStudioTest:Invoke(player, "reset")` repõe a flag.
+## Server
+- `data.tutorial = { done, rewarded, tips? }`. The reward is paid once, and only 20 s or more after a real "start".
+- Each step is sent to Roblox's onboarding funnel (Creator Hub > Analytics), first run only.
+- Studio only: `ServerStorage.TutorialStudioTest:Invoke(player, "reset")`.
