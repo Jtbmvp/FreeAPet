@@ -17,7 +17,7 @@ local remotes = ReplicatedStorage:WaitForChild("MatchmakingRemotes")
 local Action = remotes:WaitForChild("Action") :: RemoteEvent
 local State = remotes:WaitForChild("State") :: RemoteEvent
 
--- Shared Free a Pet presentation tokens; gameplay below remains unchanged.
+-- Shared Pet Battles presentation tokens; gameplay below remains unchanged.
 -- 2026-11-30: same dark studded panels, gold headers and button gradients as the rest of the HUD.
 local C = { Outline=Theme.Colors.Outline, Panel=Html.GLASS, Row=Theme.Colors.Toast,
  White=Theme.Colors.White, Muted=Theme.Colors.Muted, Gold=Theme.Colors.Gold,

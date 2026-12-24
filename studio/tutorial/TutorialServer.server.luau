@@ -10,7 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local REWARD = 250
+local REWARD = 2500
 local MIN_SECONDS = 20 -- a real run takes ~1-2 min; blocks "start" + instant "complete"
 
 local Folder = ReplicatedStorage:FindFirstChild("Tutorial")

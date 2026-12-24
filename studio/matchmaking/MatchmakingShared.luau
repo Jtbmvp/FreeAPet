@@ -3,7 +3,7 @@
 -- Source: studio/matchmaking/ in the repo (branch dc/astra-matchmaking).
 return {
 	VERSION = "v1",
-	TOPIC = "FreeAPet_MM_v1", -- MessagingService topic
+	TOPIC = "PetBattles_MM_v1", -- MessagingService topic
 
 	ROOM_TTL = 60, -- seconds a room lives in MemoryStore without a heartbeat
 	PLAYER_TTL = 30, -- seconds a player lock lives without a heartbeat

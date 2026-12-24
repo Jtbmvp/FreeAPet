@@ -92,10 +92,10 @@ function ZoneMood.Start()
 	end
 	local targets: { [string]: Instance? } = {
 		Lighting = Lighting,
-		Atmosphere = Lighting:FindFirstChild("FreeAPetAtmosphere"),
-		Bloom = Lighting:FindFirstChild("FreeAPetBloom"),
-		ColorCorrection = Lighting:FindFirstChild("FreeAPetColor"),
-		SunRays = Lighting:FindFirstChild("FreeAPetSunRays"),
+		Atmosphere = Lighting:FindFirstChild("PetBattlesAtmosphere"),
+		Bloom = Lighting:FindFirstChild("PetBattlesBloom"),
+		ColorCorrection = Lighting:FindFirstChild("PetBattlesColor"),
+		SunRays = Lighting:FindFirstChild("PetBattlesSunRays"),
 		Sky = Lighting:FindFirstChildOfClass("Sky"),
 	}
 	local tweens: { Tween } = {}

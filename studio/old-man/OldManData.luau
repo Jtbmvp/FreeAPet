@@ -16,6 +16,6 @@ D.TALK_DISTANCE = 16
 D.STATE_KEY = "oldMan"
 D.FREE_CAPSULE = "RoyalCapsule" -- given once after the Sir Gareth story
 D.HELPED_ATTR = "OldManHelped"
-D.REWARD = { cash = 1500, capsules = 3 } -- quest reward: every other capsule is already in the shop
+D.REWARD = { cash = 15000, capsules = 3 } -- quest reward: every other capsule is already in the shop
 
 return D

@@ -1,7 +1,7 @@
 -- Christmas Update 2026 · step 2: giant tree, presents, snowmen, candy canes, wreaths, string lights, winter props, NPC accessories.
 -- Everything new lives in Workspace.Map.ChristmasDecor (except the 2 Accessory objects on the shop NPCs).
 -- All parts Anchored, CanTouch/CanQuery false, CanCollide false except tree trunk/lower tier and snowman bases.
--- Style: FreeAPet toy-plastic with MaterialVariants ("Studs", "Universal", "Weld") matching the lobby map.
+-- Style: PetBattles toy-plastic with MaterialVariants ("Studs", "Universal", "Weld") matching the lobby map.
 local CS = game:GetService("CollectionService")
 local CHS = game:GetService("ChangeHistoryService")
 local V6 = workspace.Map.Collision.NewMap_V6

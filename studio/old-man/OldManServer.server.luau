@@ -209,7 +209,7 @@ local function onAction(player: Player, id: unknown)
 		data.capsules = math.clamp((data.capsules or 0) + D.REWARD.capsules, 0, 2147483647)
 		PlayerData.SaveNow(player)
 		player:SetAttribute(D.HELPED_ATTR, true)
-		notify(player, `Quest complete! +${earned} and {D.REWARD.capsules} Pet Capsules.`, "success")
+		notify(player, `Quest complete! +${require(game:GetService("ReplicatedStorage").Shared.Format).Commas(earned)} and {D.REWARD.capsules} Pet Capsules.`, "success")
 		pushQuests(player)
 		sendMenu(player, data, LINES.thanks)
 	elseif stage ~= "done" then

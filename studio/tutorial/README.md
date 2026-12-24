@@ -14,7 +14,7 @@
    3. Back to your base: anel no Travel e no cartão Lobby (até `Zone` = Base), depois seta 3D + rasto de chevrons até `Map.Bases.Base_<PlotIndex>`; avança com `InOwnBase`.
    4. Pets earn Cash: anel no CashBlock; avança quando `Cash` sobe.
    5. Daily Reward: anel no botão MIDAS_Daily; avança quando o painel abre.
-3. "You're ready!": o servidor paga $250 uma única vez.
+3. "You're ready!": o servidor paga $2500 uma única vez.
 
 O cartão esconde-se em batalha e com o painel de Travel ou o Daily aberto. O "SKIP TUTORIAL" está sempre visível.
 

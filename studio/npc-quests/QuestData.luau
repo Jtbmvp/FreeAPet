@@ -101,7 +101,7 @@ QuestData.Npcs = {
 		world = "OldMan",
 		name = "Old Man",
 		title = "Royal Stable Master",
-		reward = { cash = 1500, capsules = 3 }, -- paid by OldManServer (same as OldManData.REWARD)
+		reward = { cash = 15000, capsules = 3 }, -- paid by OldManServer (same as OldManData.REWARD)
 		accent = Color3.fromHex("B49CFF"),
 		quest = {
 			kind = "capture", species = "PhantomSteed", goal = 1,
@@ -111,7 +111,7 @@ QuestData.Npcs = {
 	},
 } :: { [string]: Npc }
 function QuestData.DescribeReward(reward: { cash: number, capsules: number }): string
-	return `${reward.cash} + {reward.capsules} Pet Capsule{if reward.capsules == 1 then "" else "s"}`
+	return `${require(game:GetService("ReplicatedStorage").Shared.Format).Commas(reward.cash)} + {reward.capsules} Pet Capsule{if reward.capsules == 1 then "" else "s"}`
 end
 
 return QuestData

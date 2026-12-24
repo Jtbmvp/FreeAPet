@@ -1,0 +1,147 @@
+--- a/StarterPlayer.StarterPlayerScripts.Client.Controllers.ProximityPromptRenderer
++++ b/StarterPlayer.StarterPlayerScripts.Client.Controllers.ProximityPromptRenderer
+@@ -25,5 +25,5 @@
+ local TEXT_DIM = Color3.fromRGB(176, 176, 182)
+ local PANEL_ALPHA, FILL_ALPHA = 0.18, 0.82
+-local NEAR_CAMERA = 3 -- studs
++local FOLLOW = "ProximityPromptBoxes" -- render step that keeps the boxes on their places
+ local FADE_IN, FADE_OUT, FILL_RESET = 0.12, 0.1, 0.1
+ 
+@@ -48,5 +48,7 @@
+ type State = {
+ 	prompt: ProximityPrompt,
+-	gui: BillboardGui,
++	gui: ScreenGui,
++	anchor: Instance?, -- part or attachment the box belongs to
++	lift: Vector3, -- from the anchor's centre, along its own axes
+ 	group: Frame,
+ 	fade: NumberValue, -- 0 = hidden, 1 = shown
+@@ -67,5 +69,4 @@
+ 	tween: Tween?,
+ 	fillTween: Tween?,
+-	follow: RBXScriptConnection?,
+ }
+ 
+@@ -174,8 +175,5 @@
+ 	end
+ 
+-	state.gui.Size = UDim2.fromOffset(width, height)
+-	local offset = prompt.UIOffset
+-	state.group.Position = UDim2.new(0.5, offset.X, 0.5, offset.Y)
+-	state.group.Size = UDim2.fromScale(1, 1)
++	state.group.Size = UDim2.fromOffset(width, height)
+ 	local panelCorner = state.group:FindFirstChildOfClass("UICorner") :: UICorner
+ 	panelCorner.CornerRadius = UDim.new(0, m.radius);
+@@ -207,29 +205,39 @@
+ end
+ 
+--- Slides the box along the line from its place to the camera, so nothing in the world covers it and it stays on the
+--- same spot of the screen.
+-local function hold(state: State, lift: Vector3)
+-	if state.follow then
+-		state.follow:Disconnect()
+-	end
+-	local function step()
+-		local adornee, camera = state.gui.Adornee, Workspace.CurrentCamera
+-		if not adornee or not camera then
+-			return
+-		end
+-		-- StudsOffsetWorldSpace counts along the part's own axes, whatever its name says.
+-		local frame = if adornee:IsA("Attachment") then adornee.WorldCFrame else (adornee :: BasePart).CFrame
+-		local way = frame:PointToObjectSpace(camera.CFrame.Position) - lift
+-		local far = way.Magnitude
+-		state.gui.StudsOffsetWorldSpace = if far > NEAR_CAMERA then lift + way * (1 - NEAR_CAMERA / far) else lift
++-- The box is drawn on the screen itself, over the exact spot of its place in the world. It moves after the camera has
++-- finished its frame, so it never lags behind it: a box carried in front of the camera shook with every turn (2026-12-23).
++local following: { [State]: boolean } = {}
++local bound = false
++
++local function place(state: State)
++	local anchor, camera = state.anchor, Workspace.CurrentCamera
++	if not anchor or not camera then
++		return
++	end
++	local frame = if anchor:IsA("Attachment") then anchor.WorldCFrame else (anchor :: BasePart).CFrame
++	local at = camera:WorldToViewportPoint(frame:PointToWorldSpace(state.lift))
++	local offset = state.prompt.UIOffset
++	state.group.Visible = at.Z > 0
++	state.group.Position = UDim2.fromOffset(math.round(at.X + offset.X), math.round(at.Y + offset.Y))
++end
++
++local function hold(state: State)
++	following[state] = true
++	place(state)
++	if not bound then
++		bound = true
++		RunService:BindToRenderStep(FOLLOW, Enum.RenderPriority.Last.Value, function()
++			for one in following do
++				place(one)
++			end
++		end)
+ 	end
+-	step()
+-	state.follow = RunService.PreRender:Connect(step)
+ end
+ 
+ local function release(state: State)
+-	if state.follow then
+-		state.follow:Disconnect()
+-		state.follow = nil
++	following[state] = nil
++	if bound and next(following) == nil then
++		bound = false
++		RunService:UnbindFromRenderStep(FOLLOW)
+ 	end
+ end
+@@ -273,9 +281,10 @@
+ 	state.mode = currentMode()
+ 	layout(state)
+-	state.gui.Adornee = adornee
+-	-- (2026-12-20) optional prompt attribute PromptStudsOffset (Vector3): lifts the panel off its part, e.g. the
+-	-- interior doors, whose centre sits at head height and put the panel over the player's head and name tag.
++	state.anchor = adornee
++	-- optional prompt attribute PromptStudsOffset (Vector3): moves the box off its part's centre, e.g. the interior
++	-- doors, whose centre sits at head height.
+ 	local lift = state.prompt:GetAttribute("PromptStudsOffset")
+-	hold(state, if typeof(lift) == "Vector3" then lift else Vector3.zero)
++	state.lift = if typeof(lift) == "Vector3" then lift else Vector3.zero
++	hold(state)
+ 	state.gui.Enabled = true
+ 	cancel(state.tween)
+@@ -290,13 +299,11 @@
+ 
+ local function build(prompt: ProximityPrompt, playerGui: PlayerGui): State
+-	local gui = Instance.new("BillboardGui")
++	local gui = Instance.new("ScreenGui")
+ 	gui.Name = "ProximityPromptStyle"
+ 	gui.Enabled = false
+ 	gui.ResetOnSpawn = false
+-	gui.AlwaysOnTop = false -- on-top billboards came out empty or not at all (2026-12-23); hold() keeps it in front instead
+-	gui.LightInfluence = 0
+-	gui.Active = true
++	gui.ScreenInsets = Enum.ScreenInsets.None -- same coordinates as the camera's viewport
++	gui.DisplayOrder = -10 -- under the HUD and every window
+ 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+-	gui.Size = UDim2.fromOffset(DESKTOP.h * 2, DESKTOP.h)
+ 
+ 	-- A plain frame, never a CanvasGroup: that one keeps a picture of its content, and in the lobby it kept one
+@@ -413,4 +420,6 @@
+ 		prompt = prompt,
+ 		gui = gui,
++		anchor = nil,
++		lift = Vector3.zero,
+ 		group = group,
+ 		fade = fade,
+@@ -431,5 +440,4 @@
+ 		tween = nil,
+ 		fillTween = nil,
+-		follow = nil,
+ 	}
+ end
+@@ -535,5 +543,5 @@
+ 				hide(state, true)
+ 			elseif state.shown then
+-				state.gui.Adornee = adorneeOf(prompt)
++				state.anchor = adorneeOf(prompt)
+ 			end
+ 		end)

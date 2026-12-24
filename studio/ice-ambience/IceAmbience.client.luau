@@ -57,10 +57,10 @@ local PROFILE: { [string]: Goals } = {
 
 local targets: { [string]: Instance? } = {
 	Lighting = Lighting,
-	Atmosphere = find("Atmosphere", "FreeAPetAtmosphere"),
-	ColorCorrection = find("ColorCorrectionEffect", "FreeAPetColor"),
-	Bloom = find("BloomEffect", "FreeAPetBloom"),
-	SunRays = find("SunRaysEffect", "FreeAPetSunRays"),
+	Atmosphere = find("Atmosphere", "PetBattlesAtmosphere"),
+	ColorCorrection = find("ColorCorrectionEffect", "PetBattlesColor"),
+	Bloom = find("BloomEffect", "PetBattlesBloom"),
+	SunRays = find("SunRaysEffect", "PetBattlesSunRays"),
 }
 
 local tweens: { Tween } = {}

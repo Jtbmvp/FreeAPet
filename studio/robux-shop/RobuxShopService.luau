@@ -1,6 +1,6 @@
 --!strict
 -- Grants the developer products of Config.RobuxShop (2026-12-23): timed potions, the Starter Pack and the
--- Traveler's Shop capsules. Same contract as DailyBundleService: the PurchaseId and what it gave go into
+-- capsules of the Traveler's Shop and the four merchants. Same contract as DailyBundleService: the PurchaseId and what it gave go into
 -- the profile together, and PurchaseGranted is only answered once that save is confirmed. A retried
 -- receipt finds the PurchaseId and gives nothing again.
 -- Called from ServerLuckService.ProcessReceipt, the place's only ProcessReceipt.
@@ -11,6 +11,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Shop = require(ReplicatedStorage.Shared.Config.RobuxShop)
+local Capsules = require(ReplicatedStorage.Shared.Combat.Capsules)
 local AnimalService = require(script.Parent.AnimalService)
 local BoostService = require(script.Parent.BoostService)
 local HomeService = require(script.Parent.HomeService)
@@ -18,6 +19,8 @@ local NotifyService = require(script.Parent.NotifyService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local RobuxShopService = {}
+-- The merchants (Phase18.LiveAdapter) hear about a paid capsule here: (player, data, capsule id, PurchaseId). Must not yield.
+RobuxShopService.OnCapsule = nil :: ((Player, any, string, string) -> ())?
 local SAVE_WAIT = 25 -- seconds a receipt waits for its save before Roblox is told to retry later
 local KEEP = 300 -- PurchaseIds remembered per player; the oldest go first
 
@@ -81,7 +84,11 @@ end
 local function capsuleUnlocked(data: any, id: string): boolean
 	local shop = require(ServerScriptService:WaitForChild("TravelerShop") :: ModuleScript) :: any
 	local item = require(ReplicatedStorage.TravelerShop.ShopData).ById[id]
-	return item ~= nil and shop.IsUnlocked(data, item)
+	local merchants = ReplicatedStorage:FindFirstChild("Phase18")
+	if not item or (merchants and merchants:GetAttribute("Shops") == true) then
+		return true -- the merchants sell to everyone: no quest stands before their capsules
+	end
+	return shop.IsUnlocked(data, item)
 end
 
 -- No yields: everything lands in one profile snapshot.
@@ -95,11 +102,23 @@ local function grant(player: Player, data: any, item: { type: string, id: string
 		BoostService.AddPotion(player, data, potion.id, 1)
 		text = `+1 {kind.name} potion ({potion.label}). Use it from your Inventory!`
 	elseif item.type == "capsule" then
-		if type(data.capsuleStock) ~= "table" then
-			data.capsuleStock = {}
+		if item.id == "PetCapsule" then
+			data.capsules += 1 -- the Basic ones have their own counter
+		else
+			if type(data.capsuleStock) ~= "table" then
+				data.capsuleStock = {}
+			end
+			data.capsuleStock[item.id] = (tonumber(data.capsuleStock[item.id]) or 0) + 1
 		end
-		data.capsuleStock[item.id] = (tonumber(data.capsuleStock[item.id]) or 0) + 1
-		text = `+1 {require(ReplicatedStorage.TravelerShop.ShopData).ById[item.id].name}!`
+		local known = require(ReplicatedStorage.TravelerShop.ShopData).ById[item.id]
+		local capsuleId = Capsules.legacy[item.id]
+		text = `+1 {if known then known.name else Capsules.byId[capsuleId].name}!`
+		if RobuxShopService.OnCapsule then
+			local ok, problem = pcall(RobuxShopService.OnCapsule, player, data, item.id, purchaseId)
+			if not ok then
+				warn(`[RobuxShop] merchant not told: {problem}`) -- the capsule is already delivered
+			end
+		end
 	else
 		-- The Store hides the pack once `starter` is set and refuses to sell it again. If a second one is
 		-- still paid for (two prompts open at once), it is delivered: nobody pays for nothing.

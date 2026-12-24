@@ -6,7 +6,7 @@
 --      back to your base -> pets earn Cash -> Daily Reward. Each step has an instruction card,
 --      a chunky bobbing 3D arrow + ground chevron trail (world targets) and/or a pulsing ring on the HUD button,
 --      and auto-advances when the game state changes (attributes / existing remotes).
---   3. "You're ready!" card; the server pays the one-time reward ($250) and saves the flag.
+--   3. "You're ready!" card; the server pays the one-time reward ($2500) and saves the flag.
 -- Replay: Settings -> TUTORIAL fires ReplicatedStorage.Tutorial.Replay (BindableEvent).
 -- Built with the game's DesignUI primitives (Html.panel / Html.plate / HudImages).
 local ContextActionService = game:GetService("ContextActionService")
@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local Folder = ReplicatedStorage:WaitForChild("Tutorial")
@@ -21,6 +22,7 @@ local Remotes = Folder:WaitForChild("Remotes")
 local StateRemote = Remotes:WaitForChild("State") :: RemoteEvent
 local RequestRemote = Remotes:WaitForChild("Request") :: RemoteEvent
 local Replay = Folder:WaitForChild("Replay") :: BindableEvent
+local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
 local GameRemotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 
 local Core = player:WaitForChild("PlayerScripts"):WaitForChild("Client"):WaitForChild("DesignUI"):WaitForChild("Core")
@@ -32,7 +34,7 @@ local Layout = require(Core.Layout)
 local C, G = Theme.Colors, Theme.Grad
 local INK2 = Html.INK2
 local Icons = Html.Icons
-local GIFT = "rbxassetid://77038472660480"
+local GIFT = Icons.gift
 local CANVAS = Vector2.new(1920, 1080)
 local GOLD = Color3.fromHex("FFD23C")
 
@@ -157,7 +159,7 @@ end
 -- Welcome: 980 x 500, body 968 x 380
 local welcome = makePanel("TutorialWelcome", 980, 500, G.Gold, "Welcome!", "star")
 local wBody = welcome.Body
-Html.label(wBody, { text = "Welcome to FreeAPet!", ts = 58, font = "Num", stroke = 10, strokeColor = INK2, x = 0, y = 34, w = 968, h = 70 })
+Html.label(wBody, { text = "Welcome to Pet Battles!", ts = 58, font = "Num", stroke = 10, strokeColor = INK2, x = 0, y = 34, w = 968, h = 70 })
 Html.label(wBody, {
 	text = "Want a quick tutorial? It takes about 2 minutes\nand you get a little Cash at the end!",
 	ts = 26, font = "Bold", color = C.Muted, x = 40, y = 118, w = 888, h = 80, wrap = true, lineHeight = 1.1,
@@ -180,9 +182,9 @@ rays.ImageTransparency = 0.35
 rays.ImageColor3 = GOLD
 local cashIcon = Html.icon(fBody, "cash", { name = "CashIcon", x = 444 - 150, y = 110, w = 140, h = 140 })
 cashIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-local cashText = Html.label(fBody, { name = "Amount", text = "+$250", ts = 84, font = "Num", color = C.Cash, stroke = 12, x = 380, y = 50, w = 420, h = 120, ax = "Left" })
+local cashText = Html.label(fBody, { name = "Amount", text = "+$2,500", ts = 84, font = "Num", color = C.Cash, stroke = 12, x = 380, y = 50, w = 420, h = 120, ax = "Left" })
 local fText = Html.label(fBody, {
-	text = "Explore biomes, battle wild pets and grow your base.\nTalk to NPCs with a  !  for quests.",
+	text = "Explore biomes, collect wild pets and grow your base.\nTalk to NPCs with a  !  for quests.",
 	ts = 25, font = "Bold", color = C.Muted, x = 40, y = 214, w = 808, h = 80, wrap = true, lineHeight = 1.1,
 })
 local goBtn = Html.plate(fBody, {
@@ -290,8 +292,8 @@ local arrow = Instance.new("Model")
 arrow.Name = "Arrow"
 local arrowParts: { { part: Part, offset: CFrame } } = {}
 do
-	local u = 1.25 -- one "pixel"
-	local depth = 2.2
+	local u = 0.8 -- one "pixel"
+	local depth = 1.6
 	for r, row in ARROW_ROWS do
 		local w = row[2] * u
 		local y = (7 - r + 0.5) * u
@@ -323,7 +325,7 @@ marker.Name = "TutorialDistance"
 marker.AlwaysOnTop = true
 marker.LightInfluence = 0
 marker.Size = UDim2.fromOffset(120, 40)
-marker.StudsOffset = Vector3.new(0, 2.6, 0)
+marker.StudsOffset = Vector3.new(0, 7.2, 0)
 marker.Adornee = arrowParts[1].part
 marker.Parent = guide
 local mDist = Html.label(marker, { name = "Dist", text = "", ts = 24, font = "Num", stroke = 6, strokeColor = INK2, x = 0, y = 0, w = 120, h = 40 })
@@ -336,7 +338,7 @@ for i = 1, TRAIL_N do
 	m.Name = "Chevron" .. i
 	local arms = {}
 	for _, side in { -1, 1 } do
-		table.insert(arms, { side = side, dark = block(m, Vector3.new(0.95, 0.1, 2.5), INK3, CFrame.new()), gold = block(m, Vector3.new(0.6, 0.1, 2.2), GOLD, CFrame.new(), true) })
+		table.insert(arms, { side = side, dark = block(m, Vector3.new(0.75, 0.1, 2.0), INK3, CFrame.new()), gold = block(m, Vector3.new(0.45, 0.1, 1.7), GOLD, CFrame.new(), true) })
 	end
 	m.Parent = guide
 	trail[i] = arms
@@ -355,7 +357,7 @@ Motion.loop(highlight, { FillTransparency = 0.92 }, 0.5, "Sine")
 
 local function targetPosition(t: any): (Vector3?, number)
 	if typeof(t) == "Vector3" then
-		return t, 7
+		return t, 2
 	elseif typeof(t) == "Instance" and t.Parent then
 		if t:IsA("Model") then
 			local cf, size = t:GetBoundingBox()
@@ -386,9 +388,14 @@ local function groundY(x: number, z: number, fromY: number): number
 	return if hit then hit.Position.Y else fromY - 3
 end
 
+-- The battle and its result screen own the screen: the tutorial waits for both.
+local function fighting(): boolean
+	return player:GetAttribute("InBattle") == true or player:GetAttribute("BattleResult") == true
+end
+
 -- One loop places the ring over the HUD target and the arrow/trail on the world target.
 RunService.RenderStepped:Connect(function()
-	if not running or player:GetAttribute("InBattle") then
+	if not running or fighting() then
 		ring.Visible, pointerUi.Visible = false, false
 		if guide.Parent then
 			guide.Parent = nil
@@ -454,7 +461,7 @@ RunService.RenderStepped:Connect(function()
 				local fade = math.clamp(math.min((along - 3) / 2.5, (maxLen - along) / 3), 0, 1)
 				for _, a in trail[i] do
 					local back = CFrame.fromAxisAngle(Vector3.yAxis, math.rad(40) * a.side):VectorToWorldSpace(-dir)
-					local cf = CFrame.lookAt(tip + back * 1.1, tip + back * 2.5)
+					local cf = CFrame.lookAt(tip + back * 0.85, tip + back * 2)
 					a.dark.CFrame = cf
 					a.gold.CFrame = cf * CFrame.new(0, 0.04, 0)
 					a.dark.Transparency = 1 - fade * 0.85
@@ -475,7 +482,7 @@ end)
 
 ---------------------------------------------------------------- finding targets
 local function hud(): Instance?
-	local main = player.PlayerGui:FindFirstChild("FreeAPet")
+	local main = player.PlayerGui:FindFirstChild("PetBattles")
 	return main and main:FindFirstChild("HUD", true)
 end
 local function hudChild(name: string): GuiObject?
@@ -488,21 +495,20 @@ local function travelPanelOpen(): (boolean, Instance?)
 	local d = g and g:FindFirstChild("Dim", true)
 	return d ~= nil and d.Visible, d
 end
-local function travelCard(title: string): GuiObject?
-	local open, d = travelPanelOpen()
-	if not open or not d then
+-- The travel window: the place on the road first, then its TRAVEL button once that place is chosen.
+local function travelTarget(place: string): GuiObject?
+	if not travelPanelOpen() then
 		return nil
 	end
-	for _, l in d:GetDescendants() do
-		if l:IsA("TextLabel") and l.Name == "Title" and string.upper(l.Text) == title then
-			local cardFrame = l:FindFirstAncestorWhichIsA("Frame")
-			while cardFrame and cardFrame.Parent and cardFrame.Parent.Name ~= "Cards" do
-				cardFrame = cardFrame.Parent:IsA("GuiObject") and cardFrame.Parent or nil
-			end
-			return cardFrame
-		end
-	end
-	return nil
+	local g = player.PlayerGui:FindFirstChild("BiomeTeleportGui")
+	local window = g and g:FindFirstChild("Window", true)
+	local road, hero = window and window:FindFirstChild("Road"), window and window:FindFirstChild("Hero")
+	local words = hero and hero:FindFirstChild("Words")
+	local chosen = words and words:FindFirstChild("Name")
+	local spot = if chosen and chosen:IsA("TextLabel") and string.lower(chosen.Text) == string.lower(place)
+		then hero and hero:FindFirstChild("Go")
+		else road and road:FindFirstChild(place)
+	return if spot and spot:IsA("GuiObject") then spot else nil
 end
 local function dailyOpen(): boolean
 	local g = player.PlayerGui:FindFirstChild("DailyRewardGui")
@@ -543,6 +549,18 @@ local function inBiome(): boolean
 end
 
 ---------------------------------------------------------------- steps
+local function battlesOn(): boolean
+	return workspace:GetAttribute("BattlesEnabled") == true
+end
+-- How to start a battle, for the device in use: it is a hold, and a short press does nothing.
+local function battleText(): string
+	local input = UserInputService.PreferredInput
+	local how = if input == Enum.PreferredInput.Touch
+		then "hold the Interact button"
+		elseif input == Enum.PreferredInput.Gamepad then "hold X"
+		else "hold E"
+	return `Walk up to a wild pet and {how} to battle it. Weaken it, then throw a Capsule!`
+end
 local cashAtStep = 0
 local stepStarted = 0
 local STEPS = {
@@ -551,17 +569,23 @@ local STEPS = {
 		text = "Tap TRAVEL and pick the Forest. Wild pets live out there!",
 		icon = "star",
 		ui = function()
-			return travelCard("FOREST") or hudChild("TravelButton")
+			return travelTarget("Forest") or hudChild("TravelButton")
 		end,
 		done = inBiome,
 	},
 	{
 		title = "Catch a wild pet",
 		text = "Walk up to a wild pet to battle it. Weaken it, then throw a Capsule!",
+		liveText = function()
+			return if battlesOn()
+				then battleText()
+				else "Walk up to a wild pet and use CATCH to pick it up!"
+		end,
 		icon = "capsule",
 		world = nearestWild,
 		done = function()
-			return captured
+			-- Battles off: wild pets are picked up and carried home instead.
+			return captured or (not battlesOn() and (player:GetAttribute("CarryCount") or 0) > 0)
 		end,
 	},
 	{
@@ -571,14 +595,15 @@ local STEPS = {
 		liveText = function()
 			return if inLobby()
 				then "Welcome back to the Lobby! Now follow the arrow to your base."
-				else "Your new pet went straight home! Tap TRAVEL and pick the Lobby."
+				elseif battlesOn() then "Your new pet went straight home! Tap TRAVEL and pick the Lobby."
+				else "Now carry your new pet home! Tap TRAVEL and pick the Lobby."
 		end,
 		icon = "pets",
 		ui = function()
 			if inLobby() then
 				return nil
 			end
-			return travelCard("LOBBY") or hudChild("TravelButton")
+			return travelTarget("Lobby") or hudChild("TravelButton")
 		end,
 		world = function()
 			local b = inLobby() and myBase()
@@ -604,8 +629,9 @@ local STEPS = {
 	},
 	{
 		title = "Daily Reward",
-		text = "Open the gift for free prizes every day, and spin the Lucky Wheel!",
+		text = "Open the calendar for free prizes every day, and spin the Lucky Wheel!",
 		image = GIFT,
+		ownIcon = true,
 		ui = function()
 			return hudChild("MIDAS_Daily")
 		end,
@@ -652,6 +678,13 @@ local function showStep(i: number)
 	titleLabel.Text = s.title
 	bodyLabel.Text = s.text
 	stepIcon.Image = s.image or Icons[s.icon] or ""
+	if s.ownIcon then -- the picture of the very button to press
+		local button = s.ui()
+		local picture = button and button:FindFirstChild("Icon", true)
+		if picture and picture:IsA("ImageLabel") and picture.Image ~= "" then
+			stepIcon.Image = picture.Image
+		end
+	end
 	Html.grad(header, G.Gold[1], G.Gold[2])
 	for k, d in dots do
 		d.BackgroundColor3 = if k < i then C.Ok elseif k == i then C.White else INK2
@@ -671,7 +704,7 @@ local function showStep(i: number)
 	task.spawn(function()
 		local wasHidden = false
 		while running and token == stepToken do
-			local battling = player:GetAttribute("InBattle") == true
+			local battling = fighting()
 			-- The battle UI owns the screen; over a panel only the ring/pointer guides.
 			local hidden = battling or travelPanelOpen() or dailyOpen()
 			if hidden ~= wasHidden then
@@ -732,7 +765,7 @@ local function showFinal(given: number?)
 	raysSpin = Motion.spin(rays, 9)
 	if given and given > 0 then
 		Motion.countTo(cashText, 0, given, 0.9, function(v)
-			return "+$" .. tostring(math.floor(v))
+			return "+$" .. Format.Commas(v)
 		end)
 	end
 end
@@ -817,7 +850,7 @@ end)
 
 -- The welcome waits for a quiet screen: starter picked, no battle, no daily popup, no menu.
 local function screenIsFree(): boolean
-	if player:GetAttribute("InBattle") or player:GetAttribute("MenuOpen") or player:GetAttribute("LoadingScreen") or dailyOpen() then
+	if fighting() or player:GetAttribute("MenuOpen") or player:GetAttribute("LoadingScreen") or dailyOpen() then
 		return false
 	end
 	local starter = player.PlayerGui:FindFirstChild("StarterChoiceDesign")
@@ -825,7 +858,7 @@ local function screenIsFree(): boolean
 		return false
 	end
 	-- The game's own popups (offline earnings "Welcome back!", level up...) go first.
-	local popups = player.PlayerGui:FindFirstChild("FreeAPetPopups")
+	local popups = player.PlayerGui:FindFirstChild("PetBattlesPopups")
 	local popup = popups and popups:FindFirstChild("Popup", true)
 	if popup and popup:IsA("GuiObject") and popup.Visible then
 		return false

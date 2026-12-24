@@ -221,7 +221,7 @@ local function passBought(player: Player, passId: number, purchased: boolean)
 				local potion = Shop.PotionById(id)
 				local kind = potion and Shop.KindById(potion.kind)
 				NotifyService.Send(player, {
-					text = if kind then `{kind.name} is now active forever!` else "👑 You are VIP! +10% Cash, gold name and the VIP area.",
+					text = if kind then `{kind.name} is now active forever!` else "👑 You are VIP! +10% Cash and a gold name in chat.",
 					kind = "success",
 				})
 			end

@@ -1,0 +1,140 @@
+--- a/StarterPlayer.StarterPlayerScripts.Client.DesignUI.Screens.ShopPanel
++++ b/StarterPlayer.StarterPlayerScripts.Client.DesignUI.Screens.ShopPanel
+@@ -326,6 +326,137 @@
+ 	end
+ 	local GOLD, GOLD_TEXT = "FFCB2E", "4A2A00"
+ 
++	-- Codes (owner, 2026-12-23): the last card of the Store. It is not in `grid`, so what is typed survives a refresh.
++	-- RedeemRequested(code) -> the server answers -> SetCodeState(state, reward). Keep it when restyling the Store.
++	local codes, codesFace, codesClip = shell("Codes", 0, 262, "FFE04A", "F0800F", 0)
++	codes.LayoutOrder = 3
++	codes.Parent = scroll
++	title(codesFace, "Codes")
++	-- the present (owner, 2026-12-23): it hops, squashes and shakes, and a warm light shines out of it, brighter on each hop
++	local GIFT, GIFT_X, GIFT_FOOT = 176, 132, 226
++	local giftMid = UDim2.fromOffset(GIFT_X - CARD_B, 136 - CARD_B)
++	Juice.image(codesClip, "fx_glow", { name = "GiftShade", pos = giftMid, w = 430, color = "8A2A00", alpha = 0.85, z = 2 }) -- darker behind, or the light is lost on yellow
++	local rays = Juice.image(codesClip, "fx_rays", { name = "GiftRays", pos = giftMid, w = 400, color = "FFFFFF", alpha = 0.95, z = 3 })
++	local halo = Juice.image(codesClip, "fx_glow", { name = "GiftHalo", pos = giftMid, w = 270, color = "FFF2A0", alpha = 0.75, z = 4 })
++	local gift = Html.icon(codesFace, "gift", { name = "Gift", x = 0, y = 0, w = GIFT, h = GIFT, z = 3 })
++	gift.AnchorPoint = V2(0.5, 1) -- stands on its foot, so it squashes towards the ground
++	gift.Position = UDim2.fromOffset(GIFT_X, GIFT_FOOT)
++	local core = Juice.image(gift, "fx_glow", { name = "Light", pos = UDim2.fromScale(0.5, 0.46), size = UDim2.fromScale(1.15, 1.15), color = "FFF3A0", alpha = 0.55, z = 4 })
++	local hot = Juice.image(gift, "fx_glow", { name = "Hot", pos = UDim2.fromScale(0.5, 0.46), size = UDim2.fromScale(0.62, 0.62), color = "FFFFFF", alpha = 0.7, z = 5 })
++	if not Motion.Reduced then
++		Motion.spin(rays, 14)
++		task.spawn(function()
++			local function step(t, w, h, up, turn, ease)
++				Motion.tween(gift, t, { Size = UDim2.fromOffset(GIFT * w, GIFT * h), Position = UDim2.fromOffset(GIFT_X, GIFT_FOOT - up), Rotation = turn }, ease or "Quad")
++				task.wait(t)
++			end
++			local function light(t, coreClear, haloClear, haloSize)
++				Motion.tween(core, t, { ImageTransparency = coreClear }, "Quad")
++				Motion.tween(hot, t, { ImageTransparency = coreClear * 0.7 }, "Quad")
++				Motion.tween(halo, t, { ImageTransparency = haloClear, Size = UDim2.fromOffset(haloSize, haloSize) }, "Quad")
++			end
++			repeat task.wait() until codes.Parent
++			while codes.Parent do
++				if inView(codes) then
++					for _, turn in { -7, 7, -7, 7 } do -- something wants out
++						step(0.08, 1, 1, 0, turn)
++					end
++					step(0.14, 1.12, 0.86, 0, 0)
++					light(0.2, 0.08, 0.02, 330)
++					step(0.2, 0.93, 1.08, 26, 9)
++					step(0.18, 1, 1, 0, 0)
++					step(0.09, 1.1, 0.9, 0, 0)
++					light(0.7, 0.45, 0.25, 270)
++					step(0.3, 1, 1, 0, 0, "Back")
++					for _, turn in { -4, 4, 0 } do -- a calm sway until the next hop
++						step(0.4, 1, 1, 5, turn, "Sine")
++					end
++					step(0.2, 1, 1, 0, 0, "Sine")
++				else
++					task.wait(0.3)
++				end
++			end
++		end)
++	end
++	local box = round(Html.box(codesFace, { class = "TextBox", name = "Input", x = 262, y = 94, w = 486, h = 86, bg = "262628", b = 5, z = 7 }), 15)
++	box.Text = ""
++	box.ClearTextOnFocus = false
++	box.FontFace = Theme.Fonts.Num
++	box.TextSize = 38
++	box.TextColor3 = Color3.new(1, 1, 1)
++	box.PlaceholderText = "ENTER CODE…"
++	box.PlaceholderColor3 = Color3.fromHex("9A9DA3")
++	box.TextXAlignment = Enum.TextXAlignment.Left
++	box.ClipsDescendants = true
++	Html.make("UIPadding", box, { PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 24) })
++	local boxStroke = box:FindFirstChildOfClass("UIStroke")
++	local redeem = roundPlate(Html.plate(codesFace, clean({
++		name = "Redeem", x = 764, y = 94, w = 246, h = 86, grad = GREEN, b = 5, sh = 5,
++		text = "Redeem", ts = 42, stroke = 7, strokeColor = "0F4A17", press = 5, pressScale = 0.97, hitX = 0, hitY = 10, z = 7,
++	})), 14, 5)
++	self.CodeMsg = Html.label(codesFace, { name = "Message", text = "", ts = 28, stroke = 7, x = 262, y = 196, w = 748, h = 40, ax = "Left", z = 7 })
++	function self:SetCodeState(st, reward)
++		self._state = st
++		local m = CODE_MSG[st] or CODE_MSG.idle
++		if st == "ok" then
++			box.Text = ""
++		end
++		self.CodeMsg.Text = if st == "ok" and reward then `✓ You got {reward}!` else m[1]
++		self.CodeMsg.TextColor3 = m[2]
++		if boxStroke then
++			boxStroke.Color = if m[2] == C.Danger then C.Danger elseif st == "ok" then C.Cash else INK
++		end
++		redeem:SetText(if st == "checking" then "…" else "Redeem")
++		redeem:SetGrad(if st == "checking" then G.Grey else GREEN)
++		if m[2] == C.Danger then
++			Motion.shake(box, 10)
++		end
++	end
++	self:SetCodeState("idle")
++	box:GetPropertyChangedSignal("Text"):Connect(function()
++		local typed = string.sub(string.upper((string.gsub(box.Text, "%s", ""))), 1, 24)
++		if typed ~= box.Text then
++			box.Text = typed
++		elseif typed ~= "" and self._state ~= "checking" and self._state ~= "idle" then
++			self:SetCodeState("idle") -- typing again clears the last answer
++		end
++	end)
++	local function submit()
++		if self._state == "checking" then
++			return
++		elseif box.Text == "" then
++			self:SetCodeState("empty")
++		else
++			self.RedeemRequested:Fire(box.Text)
++		end
++	end
++	redeem.Activated:Connect(submit)
++	local function showCodes()
++		local y = codes.AbsolutePosition.Y - scroll.AbsolutePosition.Y + scroll.CanvasPosition.Y - 20
++		TweenService:Create(scroll, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { CanvasPosition = V2(0, math.max(0, y)) }):Play()
++	end
++	jump.Activated:Connect(showCodes)
++	-- Touch: the keyboard covers the bottom of the screen, where this card is. Room under it lets it move to the top.
++	local pad = scroll:FindFirstChildOfClass("UIPadding")
++	box.Focused:Connect(function()
++		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
++			local scale = codes.AbsoluteSize.X / ROW_W
++			pad.PaddingBottom = UDim.new(0, math.max(30, (scroll.AbsoluteSize.Y - codes.AbsoluteSize.Y) / scale - 20))
++			task.wait()
++			showCodes()
++		end
++	end)
++	box.FocusLost:Connect(function(enter)
++		if enter then
++			submit()
++		end
++		task.delay(1, function() -- not at once: the tap that closed the keyboard may be on Redeem
++			if not box:IsFocused() then
++				pad.PaddingBottom = UDim.new(0, 30)
++			end
++		end)
++	end)
++
+ 	-- Daily Bundle (Chefe 2026-12-11): laid out exactly like the Stud UI Pack's "Exclusive [NAME] Crate!" card:
+ 	-- big art on the left with its two-line label, "=", the title on the right, a row of coloured tiles
+ 	-- (amount on top, name below) and two plates underneath (purple + green), on a rainbow face.

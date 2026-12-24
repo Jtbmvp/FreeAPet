@@ -1,0 +1,39 @@
+--- a/ReplicatedStorage.Shared.Combat.Pvp
++++ b/ReplicatedStorage.Shared.Combat.Pvp
+@@ -64,13 +64,13 @@
+ 	return ranks[index], ranks[index + 1]
+ end
+ 
+--- Tournaments: eight players, single elimination. enabled = false until the owner and Codex approve a timetable:
+--- the portal then says that no tournament is scheduled, which is the truth.
++-- Tournaments: eight players, single elimination, one every two hours (owner, 2026-12-24). With enabled = false
++-- the portal says that no tournament is scheduled.
+ Pvp.tournament = {
+-	enabled = false,
++	enabled = true,
+ 	size = 8, rounds = { "Quarterfinal", "Semifinal", "Final" },
+ 	epoch = 1767225600, -- 2026-01-01 00:00 UTC, the start of slot 0
+-	every = 3600, -- seconds between two tournaments
++	every = 7200, -- seconds between two tournaments: 00:00, 02:00, 04:00... UTC
+ 	registration = 900, -- registration opens this long before the start
+ 	gather = 90, -- after the start: everybody travels and the bracket is drawn
+ 	breather = 20, -- between rounds
+--- a/StarterPlayer.StarterPlayerScripts.Client.Versus.Portal
++++ b/StarterPlayer.StarterPlayerScripts.Client.Versus.Portal
+@@ -12,6 +12,7 @@
+ local Hub = require(script.Parent.Hub)
+ local Kit = require(script.Parent.Kit)
+ local Pages = require(script.Parent.Pages)
++local Rules = require(ReplicatedStorage.Shared.Combat.Pvp)
+ 
+ local Portal = {}
+ local player = Players.LocalPlayer
+@@ -52,7 +53,7 @@
+ 	if phase == "None" then
+ 		clock, line, tone = "SOON", "The next one will be announced here", "8FD0FF"
+ 	elseif phase == "Announced" then
+-		clock, line = if opens and opens > now then Kit.clock(opens - now) else "SOON", "until registration opens"
++		clock, line = if opens and opens > now then Kit.clock(opens - now) else "SOON", `until sign-up opens  •  every {Rules.tournament.every // 3600} hours`
+ 	elseif phase == "RegistrationOpen" then
+ 		clock, line, tone = Kit.clock((starts or now) - now), `{count} of {size} players are in. Join here!`, "9BFF6A"
+ 	elseif phase == "RegistrationClosed" or phase == "Preparing" then

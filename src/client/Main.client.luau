@@ -29,4 +29,4 @@ if Config.Debug.enabled then
 	require(Controllers.DebugHud).Start()
 end
 
-print("[FreeAPet] Client started.")
+print("[PetBattles] Client started.")

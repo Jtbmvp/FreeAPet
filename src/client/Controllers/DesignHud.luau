@@ -65,7 +65,7 @@ function DesignHud.Start()
 	local env = (Layout :: any).mount({ Canvas = Vector2.new(1920, 1080) })
 	local stage = env.Stage
 	-- The trade room has no HTML source: it keeps the supplied phone layout on its own stage.
-	local roomEnv = (Layout :: any).mount({ Name = "FreeAPetTrade", Order = 11 })
+	local roomEnv = (Layout :: any).mount({ Name = "PetBattlesTrade", Order = 11 })
 	local H: any = (require(Screens.HUD) :: any).new(stage)
 	local Pets: any = (require(Screens.PetsPanel) :: any).new(stage)
 	local Index: any = (require(Screens.IndexPanel) :: any).new(stage)
@@ -75,7 +75,7 @@ function DesignHud.Start()
 	local Settings: any = (require(Screens.SettingsPanel) :: any).new(stage)
 	local Research: any = (require(Screens.ResearchTree) :: any).new(stage)
 	-- Pop-ups and notices own a gui above every other screen, with their own dim over the whole viewport.
-	local popupEnv = (Layout :: any).mount({ Canvas = Vector2.new(1920, 1080), Name = "FreeAPetPopups", Order = 55 })
+	local popupEnv = (Layout :: any).mount({ Canvas = Vector2.new(1920, 1080), Name = "PetBattlesPopups", Order = 55 })
 	local Popups: any = (require(Screens.Popups) :: any).new(popupEnv.Stage, popupEnv.Dim)
 	local Notices: any = (require(Screens.Notices) :: any).new(popupEnv.Stage)
 	local Manager: any = UIManager.new({

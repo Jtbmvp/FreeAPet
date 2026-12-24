@@ -18,13 +18,13 @@ export type Prize = {
 -- Streak calendar. Claim once per 24 h; missing a whole day (48 h since the
 -- last claim) restarts at day 1. After day 7 the cycle starts again at day 1.
 RewardData.Days = {
-	{ cash = 100 },
+	{ cash = 1000 },
 	{ capsules = 1, spins = 1 },
-	{ cash = 250 },
+	{ cash = 2500 },
 	{ capsules = 2, spins = 1 },
-	{ cash = 500 },
+	{ cash = 5000 },
 	{ capsules = 3, spins = 1 },
-	{ cash = 1500, capsules = 5 },
+	{ cash = 15000, capsules = 5 },
 } :: { Prize }
 
 export type Segment = {
@@ -40,13 +40,13 @@ export type Segment = {
 
 -- Clockwise from the top, 45 degrees each. icon = key in Shared.Config.HudImages.
 RewardData.Wheel = {
-	{ id = "cash50", label = "$50", name = "$50 Cash", icon = "cash", color = Color3.fromHex("62D650"), weight = 22, prize = { cash = 50 } },
+	{ id = "cash50", label = "$500", name = "$500 Cash", icon = "cash", color = Color3.fromHex("62D650"), weight = 22, prize = { cash = 500 } },
 	{ id = "capsule1", label = "x1", name = "1 Capsule", icon = "capsule", color = Color3.fromHex("3A9CF5"), weight = 18, prize = { capsules = 1 } },
-	{ id = "cash150", label = "$150", name = "$150 Cash", icon = "cash", color = Color3.fromHex("FFD23C"), weight = 18, prize = { cash = 150 } },
+	{ id = "cash150", label = "$1.5K", name = "$1,500 Cash", icon = "cash", color = Color3.fromHex("FFD23C"), weight = 18, prize = { cash = 1500 } },
 	{ id = "capsule2", label = "x2", name = "2 Capsules", icon = "capsule", color = Color3.fromHex("22D0DC"), weight = 12, prize = { capsules = 2 } },
-	{ id = "cash400", label = "$400", name = "$400 Cash", icon = "cash", color = Color3.fromHex("FF8A3C"), weight = 12, prize = { cash = 400 } },
+	{ id = "cash400", label = "$4K", name = "$4,000 Cash", icon = "cash", color = Color3.fromHex("FF8A3C"), weight = 12, prize = { cash = 4000 } },
 	{ id = "capsule3", label = "x3", name = "3 Capsules", icon = "capsule", color = Color3.fromHex("F06CBA"), weight = 8, prize = { capsules = 3 } },
-	{ id = "cash750", label = "$750", name = "$750 Cash", icon = "cash", color = Color3.fromHex("A06CF0"), weight = 7, prize = { cash = 750 } },
+	{ id = "cash750", label = "$7.5K", name = "$7,500 Cash", icon = "cash", color = Color3.fromHex("A06CF0"), weight = 7, prize = { cash = 7500 } },
 	{ id = "capsule5", label = "x5", name = "5 Capsules", icon = "capsule", color = Color3.fromHex("F0625C"), weight = 3, prize = { capsules = 5 }, big = true },
 } :: { Segment }
 
@@ -62,7 +62,7 @@ end
 function RewardData.Describe(prize: Prize): string
 	local parts = {}
 	if prize.cash then
-		table.insert(parts, `${prize.cash}`)
+		table.insert(parts, `${require(game:GetService("ReplicatedStorage").Shared.Format).Commas(prize.cash)}`)
 	end
 	if prize.capsules then
 		table.insert(parts, `{prize.capsules} Capsule{if prize.capsules == 1 then "" else "s"}`)

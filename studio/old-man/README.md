@@ -11,10 +11,10 @@ Flow (server-authoritative, saved in the profile):
    tired? / 2. Can I help you? / 3. Sorry, I have to go. Accepting starts "Catch the Phantom Steed"
    (`data.npcQuests.OldMan`) and spawns that player's quest Phantom Steed (QuestTargetService).
 2. NpcQuestServer's capture hook counts only `PhantomSteed` (Kingdom Legendary, spawnWeight 1).
-3. Claim -> $1500 + 3 Pet Capsules (every capsule except Christmas was already in the shop) and he is rested
+3. Claim -> $15000 + 3 Pet Capsules (every capsule except Christmas was already in the shop) and he is rested
    (player attribute `OldManHelped`). Menu: shop / Royal Capsule story / goodbye.
 4. Story of Lord Casimir Vane (8 pages): first time only 1 free `RoyalCapsule` and `data.oldMan.royalTold = true`
-   (unlocks the Royal Capsule, $400, in the Traveler's Shop). Repeatable. No boss fight.
+   (unlocks the Royal Capsule, $4000, in the Traveler's Shop). Repeatable. No boss fight.
 
 | Studio | File |
 |---|---|

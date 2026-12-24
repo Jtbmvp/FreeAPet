@@ -289,7 +289,7 @@ rewardOk.Position = UDim2.new(0.5, 0, 1, -8)
 
 local function showReward(message: any)
 	local cash, capsules = tonumber(message.cash) or 0, tonumber(message.capsules) or 0
-	cashAmount.Text = `${cash}`
+	cashAmount.Text = `${require(game:GetService("ReplicatedStorage").Shared.Format).Commas(cash)}`
 	capsuleAmount.Text = `x{capsules}`
 	rewardName.Text = QuestData.DescribeReward({ cash = cash, capsules = capsules })
 	rewardLine.Text = `"{message.text}"  {message.name}`
@@ -473,8 +473,7 @@ local function feedback(old: { [string]: any }, new: { [string]: any })
 		if npc and typeof(view) == "table" then
 			local wasStage = before and before.stage
 			local quiet = view.name ~= nil -- Phase 18 quest: the server sends its own notifications; only the sounds stay
-			if view.stage == "ready" and wasStage == "active" then
-				playSfx("complete", 0.55)
+			if view.stage == "ready" and wasStage == "active" then -- finishing a quest is silent (owner, 2026-12-23)
 				if not quiet then
 					showToast(id, `<font color="#6AE454">QUEST COMPLETE!</font>`, `Return to {npc.name} for your reward`, true)
 				end

@@ -1,0 +1,13 @@
+--- a/StarterPlayer.StarterPlayerScripts.Client.Controllers.ContextActions
++++ b/StarterPlayer.StarterPlayerScripts.Client.Controllers.ContextActions
+@@ -520,7 +520,9 @@
+ 		prompt.GamepadKeyCode = ContextActions.Keys.gamepad
+ 		prompt.ClickablePrompt = true
+ 		prompt.RequiresLineOfSight = false -- existing interactions do not require LOS
+-		prompt.Exclusivity = Enum.ProximityPromptExclusivity.OneGlobally
++		-- the same rule as the NPCs, doors and sellers (all on E): with OneGlobally here Roblox showed this box AND theirs,
++		-- and one press of E did both (2026-12-23). Now only the nearest one is offered.
++		prompt.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
+ 		prompt.HoldDuration = if target.action == "battle" then target.duration else 0
+ 		prompt.MaxActivationDistance = if target.kind == "heal"
+ 			then anchor:GetAttribute("InteractionRadius") :: number

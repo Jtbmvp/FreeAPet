@@ -18,7 +18,7 @@ Estes ficheiros são a fonte dos scripts que vivem no Studio **fora** das pastas
 - **Salas** (`MemoryStoreService`, sorted map `MM_Rooms_v1`): cada jogador que carrega em FIND MATCH abre uma sala com 2 lugares. A lista mostra as salas abertas de todos os servidores, com o nome e o avatar de cada jogador, e o botão JOIN.
 - **Cadeado por jogador** (`MM_Players_v1`): um jogador só pode estar numa sala, em qualquer servidor, e o servidor dele renova o cadeado de 4 em 4 s. Se o servidor morrer, o cadeado expira.
 - **Entrar numa sala**: `UpdateAsync` atómico. Se dois jogadores carregarem em JOIN ao mesmo tempo, só um entra.
-- **Comunicação** (`MessagingService`, tópico `FreeAPet_MM_v1`): avisa os outros servidores das mudanças. Cada servidor também lê o estado de 2 em 2 s, por isso uma mensagem perdida não deixa ninguém preso.
+- **Comunicação** (`MessagingService`, tópico `PetBattles_MM_v1`): avisa os outros servidores das mudanças. Cada servidor também lê o estado de 2 em 2 s, por isso uma mensagem perdida não deixa ninguém preso.
 - **Match Found**: os dois servidores mostram os dois jogadores e uma contagem de 5 s. No fim, o servidor do anfitrião confirma que o convidado continua vivo (cadeado fresco), chama `TeleportService:ReserveServer`, grava a partida em `MM_Matches_v1` (pelo id do servidor privado e pelo id da sala) e muda a sala para `teleporting`, uma única vez, com um `UpdateAsync` condicional. Cada servidor teleporta o seu jogador com `TeleportAsync` e `TeleportOptions.ReservedServerAccessCode`. Se o teleporte falhar, faz até 3 tentativas (incluindo `TeleportInitFailed`); se continuar a falhar, liberta o jogador e avisa-o.
 - **Servidor da arena** (servidor reservado): só deixa entrar os 2 jogadores da partida, que ficam presos no `Markers.Spawn_Red` e no `Markers.Spawn_Blue` do coliseu. Espera até 45 s que os dois carreguem e depois mais 3 s. Espera também que os pets da equipa de cada um apareçam (até 25 s). Segue-se a contagem 3, 2, 1, "FIGHT!" e começa a **batalha PvP** (ver abaixo). No fim, os dois voltam a um servidor público. Se um não chegar ou sair antes do início, a partida é cancelada e o outro volta a um servidor público. O portal de regresso do coliseu (ArenaLinkServer) também manda o jogador para um servidor público.
 - **Abandonos**: se o anfitrião sair, a sala é cancelada e o convidado é avisado e pode procurar outra vez. Se o convidado sair, a sala volta a ficar aberta. Se o servidor do convidado morrer, o cadeado envelhece e o anfitrião reabre a sala antes do teleporte. Se o servidor do anfitrião morrer, o convidado cancela a sala ao fim de 25 s.
@@ -77,3 +77,9 @@ Para repor o comportamento antigo, basta pôr os dois `PORTAL_MATCHMAKING` a `tr
 - A batalha entre dois jogadores reais (dois clientes) só foi testada contra o bot; falta testar com 2 contas no jogo publicado.
 - As trocas voluntárias de pet ainda não foram testadas no Studio (só as trocas por KO, pelo código).
 - Nada é recompensado (XP, dinheiro): se quiserem recompensas, é uma decisão de jogo nova, a registar no DECISIONS.md.
+
+## Tournament timetable (2026-12-24)
+
+`tournament-timetable.patch` = the two edits in the place: tournaments are on, one every two hours (even hours UTC), and the board over the
+portal counts to sign-up, which opens 15 minutes before. Eight real players or it is cancelled. Checked with the rules on a simulated clock;
+not played, and not seen on the board yet. Players get it with the next publish.

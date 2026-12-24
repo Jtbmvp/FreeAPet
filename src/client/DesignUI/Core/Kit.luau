@@ -1,4 +1,4 @@
--- Kit: construtores de widgets com o estilo FreeAPet (contornos, studs, gradientes, sombra 3D).
+-- Kit: construtores de widgets com o estilo PetBattles (contornos, studs, gradientes, sombra 3D).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Core = script.Parent
 local Theme = require(Core.Theme)

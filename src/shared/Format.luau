@@ -19,6 +19,16 @@ function Format.Short(value: number): string
 	return text .. SUFFIXES[index]
 end
 
+-- 75450 -> "75,450", 1234567 -> "1,234,567"; with 2 decimals 7085.1 -> "7,085.10"
+function Format.Commas(value: number, decimals: number?): string
+	local text = string.format(`%.{decimals or 0}f`, if decimals then value else math.floor(value))
+	local sign, whole, rest = text:match("^(%-?)(%d+)(.*)$")
+	if not whole then
+		return text -- inf or nan
+	end
+	return sign .. (whole:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")) .. rest
+end
+
 -- 45 -> "45s", 90 -> "1m 30s", 300 -> "5m", 4500 -> "1h 15m"
 function Format.Duration(seconds: number): string
 	local total = math.max(0, math.ceil(seconds))
