@@ -24,7 +24,7 @@ local PHOTO = {
 
 local Updates: { Update } = {
 	{
-		title = "Krampus Awakening", version = "v1.6.0", grad = "Red", image = PHOTO.Ice, icon = "krampus", demo = true,
+		title = "Krampus Awakening", version = "v1.0.1", grad = "Red", image = PHOTO.Ice, icon = "krampus", demo = true,
 		headline = "Krampus is awake!",
 		text = "Something is moving under the snow. Gather your strongest pets, call your friends and face Krampus together before the holidays end.",
 		scene = PHOTO.Lobby,
@@ -39,7 +39,7 @@ local Updates: { Update } = {
 		},
 	},
 	{
-		title = "Released", version = "v1.0.0", grad = "Green", image = PHOTO.Forest, icon = "pets", demo = true,
+		title = "Released", version = "v1.0", grad = "Green", image = PHOTO.Forest, icon = "pets", demo = true,
 		headline = "Pet Battles is out now!",
 		text = "Free a pet, build your base and explore four biomes full of wild friends. Thank you for playing!",
 		scene = PHOTO.Kingdom,
