@@ -108,7 +108,7 @@ function StarterPick.new(stage)
 	local wbox = Kit.make("Frame", wel, { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(560, 190) })
 	local wsc = Instance.new("UIScale")
 	wsc.Parent = wbox
-	Kit.label(wbox, { Text = "Welcome to FreeAPet!", TS = 42, Color = C.Gold, Stroke = 5.5, Pos = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 52) })
+	Kit.label(wbox, { Text = "Welcome to Pet Battles!", TS = 42, Color = C.Gold, Stroke = 5.5, Pos = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 52) })
 	local wsub = Kit.label(wbox, { Text = "", TS = 16, Stroke = 2.4, Pos = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 22) })
 	local play = Kit.button(wbox, { Name = "Play", Size = UDim2.fromOffset(190, 52), Anchor = V2(0.5, 0), Pos = UDim2.new(0.5, 0, 0, 108), Grad = G.GreenB, Text = "Play", TS = 28, Stroke = 3.4, HitPad = 0 })
 	play.Activated:Connect(function() wel.Visible = false self.Played:Fire() end)

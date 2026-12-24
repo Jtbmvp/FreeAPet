@@ -36,4 +36,4 @@ for _, service in startOrder do
 	service.Start()
 end
 
-print(`[FreeAPet] Server started. Debug = {Config.Debug.enabled}`)
+print(`[PetBattles] Server started. Debug = {Config.Debug.enabled}`)

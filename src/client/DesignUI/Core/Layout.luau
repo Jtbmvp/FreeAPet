@@ -38,7 +38,7 @@ function Layout.mount(options)
 	local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	-- Backdrop: cobre o ecrã inteiro (inclui notch) para o escurecimento
-	local bd = newGui(options.Name and (options.Name .. "Backdrop") or "FreeAPetBackdrop", options.Order or 9)
+	local bd = newGui(options.Name and (options.Name .. "Backdrop") or "PetBattlesBackdrop", options.Order or 9)
 	bd.IgnoreGuiInset = true
 	pcall(function() bd.ScreenInsets = Enum.ScreenInsets.None end)
 	local dim = Instance.new("TextButton")
@@ -53,7 +53,7 @@ function Layout.mount(options)
 	dim.Parent = bd
 	bd.Parent = pg
 
-	local gui = newGui(options.Name or "FreeAPet", options.Order or 10)
+	local gui = newGui(options.Name or "PetBattles", options.Order or 10)
 	if options.Canvas then
 		-- The HTML canvas: fixed size, centred, one global scale, over the whole viewport.
 		gui.IgnoreGuiInset = true

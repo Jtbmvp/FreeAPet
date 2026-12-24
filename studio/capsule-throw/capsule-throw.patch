@@ -1,0 +1,71 @@
+diff --git a/a/BattleScreen.luau b/b/BattleScreen.luau
+index 4110580..542eb3e 100644
+--- a/a/BattleScreen.luau
++++ b/b/BattleScreen.luau
+@@ -53,6 +53,16 @@ local function faint(model: Model?): number
+ 	return length or 0.5
+ end
+ 
++-- Capsules leave the trainer's hand and fly at the pet; from the middle of the arena if the trainer isn't there.
++local function throwFrom(view: any): Vector3
++	local character = Players.LocalPlayer.Character
++	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
++	if root and (root.Position - view.centre.Position).Magnitude < 40 then
++		return root.Position + Vector3.yAxis
++	end
++	return view.centre.Position + Vector3.yAxis * 3
++end
++
+ function BattleScreen.Start()
+ 	local player = Players.LocalPlayer
+ 	local design = require(script.Parent.Parent.UI.DesignBattle).new()
+@@ -311,7 +321,7 @@ function BattleScreen.Start()
+ 				ItemPulse.play(event.itemId, models.mine)
+ 				impact()
+ 			elseif event.effect == "capture" or event.effect == "escape" then
+-				local source = newView.centre * Vector3.new(1.2,3,1)
++				local source = throwFrom(newView)
+ 				CapsuleSequence.Play(
+ 					source,
+ 					models.wild,
+@@ -430,7 +440,7 @@ function BattleScreen.Start()
+ 				appear() -- the one that fell is on the bench by now
+ 				if swapped then
+ 					director:emit("PetRelease",event)
+-					CapsuleSequence.Summon(source,models.mine,cancelled)
++					CapsuleSequence.Summon(throwFrom(newView),models.mine,cancelled)
+ 					if cancelled() then return end
+ 				end
+ 			end
+diff --git a/a/CapsulePresentation.luau b/b/CapsulePresentation.luau
+index bf088d4..d256654 100644
+--- a/a/CapsulePresentation.luau
++++ b/b/CapsulePresentation.luau
+@@ -19,14 +19,15 @@ function Show.CancelAll()
+     for _,stop in table.clone(active) do stop() end
+ end
+ 
+-function Show.ground(origin: Vector3, pet: Model, holder: Instance): CFrame
++-- Where the capsule lands: before the pet, on the thrower's side; `under` = on the pet's own mark.
++function Show.ground(origin: Vector3, pet: Model, holder: Instance, under: boolean?): CFrame
+     local profile = require(RS.Shared.Combat.ArenaProfile)
+     local offset,size = profile.bounds(pet)
+     local box = pet:GetPivot()*CFrame.new(offset)
+     local _,lift = profile.envelope(size,pet:GetAttribute("SpeciesId") or "")
+     local delta = (origin-box.Position)*Vector3.new(1,0,1)
+     local dir = if delta.Magnitude>.01 then delta.Unit else Vector3.zAxis
+-    local edge = box:VectorToObjectSpace(dir):Abs():Dot(size)*.5 + 2.15
++    local edge = if under then 0 else box:VectorToObjectSpace(dir):Abs():Dot(size)*.5 + 2.15
+     local foot = box.Position + dir*edge - Vector3.yAxis*(size.Y*.5+lift)
+     local params=RaycastParams.new()
+     params.FilterType=Enum.RaycastFilterType.Exclude
+@@ -118,7 +119,8 @@ function Show.Play(origin: Vector3, pet: Model?, count: number, caught: boolean,
+         light.Color=Color3.fromHex(def.vfx)
+         light.Shadows=false
+         light.Parent=anchor
+-        local rest=Show.ground(origin,subject,holder)
++        -- A pet still inside its capsule: the throw reaches the place where it comes out, not the trainer's feet.
++        local rest=Show.ground(origin,subject,holder,mode=="Release")
+         if mode=="Capture" then require(script.Parent.BattleCamera).Landing(rest.Position,subject) end
+         local reduced=Settings.reducedMotion
+         local function place(world: CFrame,i: number)

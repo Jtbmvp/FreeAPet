@@ -1,4 +1,4 @@
-# Colaborar no FreeAPet
+# Colaborar no PetBattles
 
 Guia para colaboradores e para o Claude Code deles. O Claude deve ler também `AGENTS.md` e `docs/agent-workflow/WORKFLOW.md`.
 

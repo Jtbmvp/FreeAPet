@@ -27,6 +27,14 @@ function SettingsPanel.new(stage)
 	close.Activated:Connect(function()
 		self.CloseRequested:Fire()
 	end)
+	-- Replays the first-join tutorial (StarterPlayerScripts.TutorialClient); Changed("tutorial", true).
+	local tutorial = Html.plate(self.Header, {
+		name = "Tutorial", x = 494, y = 22, w = 120, h = 60, grad = G.Blue, stud = false,
+		b = 4, r = 10, sh = 0, hi = 4, lo = 5, text = "TUTORIAL", ts = 18, stroke = 5, hitY = 16,
+	})
+	tutorial.Activated:Connect(function()
+		self.Changed:Fire("tutorial", true)
+	end)
 	local list = Html.make("Frame", self.Body, { Name = "List", Position = UDim2.fromOffset(22, 22), Size = UDim2.new(1, -44, 1, -44) })
 	Html.make("UIListLayout", list, { Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder })
 

@@ -107,7 +107,7 @@ local function buildBoard(): Model?
 	gui.CanvasSize = Vector2.new(640, 540) -- all ten rows fit the 12.6x9 V3 source panel
 	gui.LightInfluence = 0
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.Name = "FreeAPetRanking"
+	gui.Name = "PetBattlesRanking"
 	local existingGui = panel:FindFirstChild(gui.Name)
 	if existingGui then
 		existingGui:Destroy()
