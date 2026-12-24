@@ -13,26 +13,26 @@ Pode reclamar-se de 24 em 24 h (os.time no servidor). Se passarem 48 h desde a �
 
 | Dia | Prémio |
 |---|---|
-| 1 | $100 |
+| 1 | $1000 |
 | 2 | 1 Capsule + 1 spin |
-| 3 | $250 |
+| 3 | $2500 |
 | 4 | 2 Capsules + 1 spin |
-| 5 | $500 |
+| 5 | $5000 |
 | 6 | 3 Capsules + 1 spin |
-| 7 | $1500 + 5 Capsules |
+| 7 | $15000 + 5 Capsules |
 
 ## Roda da sorte
 1 spin grátis a cada 24 h, mais os spins extra da sequência (o grátis gasta-se primeiro). O resultado é sorteado no servidor; o cliente só anima até ao segmento que recebe.
 
 | Prémio | Probabilidade |
 |---|---|
-| $50 | 22% |
+| $500 | 22% |
 | 1 Capsule | 18% |
-| $150 | 18% |
+| $1500 | 18% |
 | 2 Capsules | 12% |
-| $400 | 12% |
+| $4000 | 12% |
 | 3 Capsules | 8% |
-| $750 | 7% |
+| $7500 | 7% |
 | 5 Capsules (jackpot) | 3% |
 
 ## Detalhes

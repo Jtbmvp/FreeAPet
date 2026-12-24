@@ -18,7 +18,7 @@ local STORE = if RunService:IsStudio() then "GlobalCodes_Studio" else "GlobalCod
 local KEY, TOPIC = "all", "GlobalCodes"
 local REFRESH = 300
 local MAX_CODES = 100
-GlobalCodes.LIMITS = { cash = 10_000_000, capsules = 1000, spins = 100, xp = 100_000 } :: { [string]: number }
+GlobalCodes.LIMITS = { cash = 100_000_000, capsules = 1000, spins = 100, xp = 100_000 } :: { [string]: number }
 GlobalCodes.MAX_NAME = 24
 GlobalCodes.MAX_DAYS = 365
 

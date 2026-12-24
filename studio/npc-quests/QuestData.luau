@@ -101,7 +101,7 @@ QuestData.Npcs = {
 		world = "OldMan",
 		name = "Old Man",
 		title = "Royal Stable Master",
-		reward = { cash = 1500, capsules = 3 }, -- paid by OldManServer (same as OldManData.REWARD)
+		reward = { cash = 15000, capsules = 3 }, -- paid by OldManServer (same as OldManData.REWARD)
 		accent = Color3.fromHex("B49CFF"),
 		quest = {
 			kind = "capture", species = "PhantomSteed", goal = 1,

@@ -15,19 +15,19 @@ export type Item = { id: string, name: string, price: number, blurb: string, hin
 
 -- id = model name in ReplicatedStorage.Assets.Capsules. Capsules only differ in catch chance and look.
 D.Items = {
-	{ id = "QuickCapsule", name = "Quick Capsule", price = 150, blurb = "Red and white, built for speed.",
+	{ id = "QuickCapsule", name = "Quick Capsule", price = 1500, blurb = "Red and white, built for speed.",
 		hint = "Help the Fisherman at the Waterfall Lake", unlock = { quest = "Fisher" } },
-	{ id = "LeafCapsule", name = "Nature Capsule", price = 400, blurb = "The only capsule that can catch Bram's pet.",
+	{ id = "LeafCapsule", name = "Nature Capsule", price = 4000, blurb = "The only capsule that can catch Bram's pet.",
 		hint = "Ask the Fisherman about the Nature Capsule", unlock = { key = "fisherman", field = "natureTold" } },
-	{ id = "TimerCapsule", name = "Timer Capsule", price = 250, blurb = "Ticks louder with every turn of the battle.",
+	{ id = "TimerCapsule", name = "Timer Capsule", price = 2500, blurb = "Ticks louder with every turn of the battle.",
 		hint = "Help the Thirsty Man in the Desert", unlock = { quest = "Thirsty" } },
-	{ id = "SandCapsule", name = "Desert Capsule", price = 400, blurb = "The only capsule that can catch the Old Mummy's pet.",
+	{ id = "SandCapsule", name = "Desert Capsule", price = 4000, blurb = "The only capsule that can catch the Old Mummy's pet.",
 		hint = "Ask the Thirsty Man about the Desert Capsule", unlock = { key = "thirstyMan", field = "desertTold" } },
-	{ id = "LastChanceCapsule", name = "Last Chance Capsule", price = 250, blurb = "For the final throw, when it really counts.",
+	{ id = "LastChanceCapsule", name = "Last Chance Capsule", price = 2500, blurb = "For the final throw, when it really counts.",
 		hint = "Help the Ice Fisherman at the Frozen Lake", unlock = { quest = "IceFisher" } },
-	{ id = "FrostCapsule", name = "Frost Capsule", price = 400, blurb = "The only capsule that can catch Mr. Frost's pet.",
+	{ id = "FrostCapsule", name = "Frost Capsule", price = 4000, blurb = "The only capsule that can catch Mr. Frost's pet.",
 		hint = "Ask the Ice Fisherman about the Frost Capsule", unlock = { key = "iceFisherman", field = "frostTold" } },
-	{ id = "RoyalCapsule", name = "Royal Capsule", price = 400, blurb = "The only capsule that can catch Sir Gareth's pet.",
+	{ id = "RoyalCapsule", name = "Royal Capsule", price = 4000, blurb = "The only capsule that can catch Sir Gareth's pet.",
 		hint = "Ask the Old Man about the Royal Capsule", unlock = { key = "oldMan", field = "royalTold" } },
 } :: { Item }
 

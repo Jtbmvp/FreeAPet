@@ -5,12 +5,12 @@ cards say who unlocks them. Counts go to `data.capsuleStock[id]`.
 
 | Item | Price | Unlocked by |
 |---|---|---|
-| Quick Capsule | $150 | Fisherman quest (Spirit Wolf) |
-| Nature Capsule (LeafCapsule) | $400 | Fisherman's Grimsaw story (`fisherman.natureTold`) |
-| Timer Capsule | $250 | Thirsty Man quest (Sand Wyrm) |
-| Desert Capsule (SandCapsule) | $400 | Thirsty Man's Vera Dunecrest story (`thirstyMan.desertTold`) |
-| Last Chance Capsule | $250 | Ice Fisherman quest (Saber Tooth) |
-| Frost Capsule | $400 | Ice Fisherman's Mr. Frost story (`iceFisherman.frostTold`) |
+| Quick Capsule | $1500 | Fisherman quest (Spirit Wolf) |
+| Nature Capsule (LeafCapsule) | $4000 | Fisherman's Grimsaw story (`fisherman.natureTold`) |
+| Timer Capsule | $2500 | Thirsty Man quest (Sand Wyrm) |
+| Desert Capsule (SandCapsule) | $4000 | Thirsty Man's Vera Dunecrest story (`thirstyMan.desertTold`) |
+| Last Chance Capsule | $2500 | Ice Fisherman quest (Saber Tooth) |
+| Frost Capsule | $4000 | Ice Fisherman's Mr. Frost story (`iceFisherman.frostTold`) |
 
 | Studio | File |
 |---|---|

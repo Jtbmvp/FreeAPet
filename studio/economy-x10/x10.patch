@@ -1,0 +1,648 @@
+--- a/ReplicatedStorage.DailyRewards.RewardData.luau
++++ nw/ReplicatedStorage.DailyRewards.RewardData.luau
+@@ -18,13 +18,13 @@
+ -- Streak calendar. Claim once per 24 h; missing a whole day (48 h since the
+ -- last claim) restarts at day 1. After day 7 the cycle starts again at day 1.
+ RewardData.Days = {
+-	{ cash = 100 },
++	{ cash = 1000 },
+ 	{ capsules = 1, spins = 1 },
+-	{ cash = 250 },
++	{ cash = 2500 },
+ 	{ capsules = 2, spins = 1 },
+-	{ cash = 500 },
++	{ cash = 5000 },
+ 	{ capsules = 3, spins = 1 },
+-	{ cash = 1500, capsules = 5 },
++	{ cash = 15000, capsules = 5 },
+ } :: { Prize }
+ 
+ export type Segment = {
+@@ -40,13 +40,13 @@
+ 
+ -- Clockwise from the top, 45 degrees each. icon = key in Shared.Config.HudImages.
+ RewardData.Wheel = {
+-	{ id = "cash50", label = "$50", name = "$50 Cash", icon = "cash", color = Color3.fromHex("62D650"), weight = 22, prize = { cash = 50 } },
++	{ id = "cash50", label = "$500", name = "$500 Cash", icon = "cash", color = Color3.fromHex("62D650"), weight = 22, prize = { cash = 500 } },
+ 	{ id = "capsule1", label = "x1", name = "1 Capsule", icon = "capsule", color = Color3.fromHex("3A9CF5"), weight = 18, prize = { capsules = 1 } },
+-	{ id = "cash150", label = "$150", name = "$150 Cash", icon = "cash", color = Color3.fromHex("FFD23C"), weight = 18, prize = { cash = 150 } },
++	{ id = "cash150", label = "$1.5K", name = "$1,500 Cash", icon = "cash", color = Color3.fromHex("FFD23C"), weight = 18, prize = { cash = 1500 } },
+ 	{ id = "capsule2", label = "x2", name = "2 Capsules", icon = "capsule", color = Color3.fromHex("22D0DC"), weight = 12, prize = { capsules = 2 } },
+-	{ id = "cash400", label = "$400", name = "$400 Cash", icon = "cash", color = Color3.fromHex("FF8A3C"), weight = 12, prize = { cash = 400 } },
++	{ id = "cash400", label = "$4K", name = "$4,000 Cash", icon = "cash", color = Color3.fromHex("FF8A3C"), weight = 12, prize = { cash = 4000 } },
+ 	{ id = "capsule3", label = "x3", name = "3 Capsules", icon = "capsule", color = Color3.fromHex("F06CBA"), weight = 8, prize = { capsules = 3 } },
+-	{ id = "cash750", label = "$750", name = "$750 Cash", icon = "cash", color = Color3.fromHex("A06CF0"), weight = 7, prize = { cash = 750 } },
++	{ id = "cash750", label = "$7.5K", name = "$7,500 Cash", icon = "cash", color = Color3.fromHex("A06CF0"), weight = 7, prize = { cash = 7500 } },
+ 	{ id = "capsule5", label = "x5", name = "5 Capsules", icon = "capsule", color = Color3.fromHex("F0625C"), weight = 3, prize = { capsules = 5 }, big = true },
+ } :: { Segment }
+ 
+--- a/ReplicatedStorage.NpcQuests.QuestData.luau
++++ nw/ReplicatedStorage.NpcQuests.QuestData.luau
+@@ -101,7 +101,7 @@
+ 		world = "OldMan",
+ 		name = "Old Man",
+ 		title = "Royal Stable Master",
+-		reward = { cash = 1500, capsules = 3 }, -- paid by OldManServer (same as OldManData.REWARD)
++		reward = { cash = 15000, capsules = 3 }, -- paid by OldManServer (same as OldManData.REWARD)
+ 		accent = Color3.fromHex("B49CFF"),
+ 		quest = {
+ 			kind = "capture", species = "PhantomSteed", goal = 1,
+--- a/ReplicatedStorage.OldMan.OldManData.luau
++++ nw/ReplicatedStorage.OldMan.OldManData.luau
+@@ -16,6 +16,6 @@
+ D.STATE_KEY = "oldMan"
+ D.FREE_CAPSULE = "RoyalCapsule" -- given once after the Sir Gareth story
+ D.HELPED_ATTR = "OldManHelped"
+-D.REWARD = { cash = 1500, capsules = 3 } -- quest reward: every other capsule is already in the shop
++D.REWARD = { cash = 15000, capsules = 3 } -- quest reward: every other capsule is already in the shop
+ 
+ return D
+--- a/ReplicatedStorage.Shared.AdminTesting.Contract.luau
++++ nw/ReplicatedStorage.Shared.AdminTesting.Contract.luau
+@@ -96,7 +96,7 @@
+ 	["status.remove"] = { session = "battle", args = object({ side = SIDE, status = id("status") }) },
+ 	["status.clear"] = { session = "battle", args = object({ side = SIDE }) },
+ 	["modifier.apply"] = { session = "battle", args = object({ side = SIDE, stat = pick({ "Attack", "Defense" }), percent = int(-90, 200), turns = int(1, C.maxTurns, 3) }) },
+-	["economy.set"] = { session = "any", args = object({ cash = int(0, 1e9), playerXp = int(0, 1e9, 0) }) },
++	["economy.set"] = { session = "any", args = object({ cash = int(0, 1e10), playerXp = int(0, 1e9, 0) }) },
+ 	["economy.buyCapsule"] = { session = "any", args = object({ capsule = id("capsule"), count = int(1, C.maxStock, 1) }) },
+ 	["economy.reward"] = { session = "any", args = object({ kind = pick({ "win", "capture" }), level = int(1, C.maxLevel) }) },
+ 	["economy.reset"] = { session = "any", args = NONE },
+--- a/ReplicatedStorage.Shared.AnimalMath.luau
++++ nw/ReplicatedStorage.Shared.AnimalMath.luau
+@@ -28,7 +28,7 @@
+ 	local biome = species.biome and Config.Biomes[species.biome]
+ 	local rarity = Config.Rarities[species.rarity]
+ 	local multiplier = assert(rarity.multiplier, "Rarity income is not configured: " .. species.rarity)
+-	return (if biome then biome.baseValue else 1)
++	return (if biome then biome.baseValue else Config.Economy.noBiomeBaseValue)
+ 		* multiplier
+ 		* (size and 1) -- no random size any more (Chefe 2026-12-11)
+ 		* AnimalMath.IncomeFactor(level, legacyIncomeFloor)
+--- a/ReplicatedStorage.Shared.Combat.Bosses.luau
++++ nw/ReplicatedStorage.Shared.Combat.Bosses.luau
+@@ -21,7 +21,7 @@
+ 	schedule = { enabled = false, start = 1797984000, finish = 0, interval = 600, registration = 600 },
+ 	beat = 3.8, seconds = { Preparation = 90, Intro = 61, Fight = 26, Victory = 20, Defeat = 15, Rewards = 16 },
+ 	profiles = { Intro = "Awakening", Victory = "FirstLight", Defeat = "LastEmber", music = "NorthPole", visual = "HollyAsh" },
+-	rewards = { cash = 1500, xp = 125, petChance = 0.03, titleChance = 0.05 },
++	rewards = { cash = 15000, xp = 125, petChance = 0.03, titleChance = 0.05 },
+ 	stats = { defense = 82, resistance = 0.33 },
+ 	health = { 470, 1025, 1690, 2500 },
+ 	attack = { 125, 175, 212, 240 },
+--- a/ReplicatedStorage.Shared.Combat.Capsules.luau
++++ nw/ReplicatedStorage.Shared.Combat.Capsules.luau
+@@ -33,21 +33,21 @@
+     Catalog.legacy[storage]=id
+     table.insert(Catalog.ordered,entry)
+ end
+-add("Basic","PetCapsule","Basic","A standard capsule used to capture eligible wild pets.","00DFFF","standard",1,50,0.99,20)
+-add("Ultra","UltraCapsule","Ultra","An advanced capsule with an increased capture chance.","FFBB00","higher",2,300,0.48,5)
+-add("Quick","QuickCapsule","Quick","Has an increased capture chance during the first round of battle.","FF168F","opening",1,150,0.7,6)
+-add("Time","TimerCapsule","Time","Becomes more effective as the battle continues.","FF9E23","rounds",2,250,0.52,5)
+-add("LastChance","LastChanceCapsule","Last Chance","Greatly increases capture chance when the target has less than 10% HP.","FF1025","lowHP",2,250,0.39,4)
+-add("Critical","CriticalCapsule","Critical","Has a special chance to trigger an instant guaranteed capture.","ED173D","critical",3,330,0.18,2)
+-add("Combo","ComboCapsule","Combo","Capture chance increases with the target's active negative status effects.","18F8DE","status",3,275,0.28,4)
+-add("Energy","EnergyCapsule","Energy","Becomes more effective as the target's Energy decreases.","C452FF","energy",3,280,0.33,4)
++add("Basic","PetCapsule","Basic","A standard capsule used to capture eligible wild pets.","00DFFF","standard",1,500,0.99,20)
++add("Ultra","UltraCapsule","Ultra","An advanced capsule with an increased capture chance.","FFBB00","higher",2,3000,0.48,5)
++add("Quick","QuickCapsule","Quick","Has an increased capture chance during the first round of battle.","FF168F","opening",1,1500,0.7,6)
++add("Time","TimerCapsule","Time","Becomes more effective as the battle continues.","FF9E23","rounds",2,2500,0.52,5)
++add("LastChance","LastChanceCapsule","Last Chance","Greatly increases capture chance when the target has less than 10% HP.","FF1025","lowHP",2,2500,0.39,4)
++add("Critical","CriticalCapsule","Critical","Has a special chance to trigger an instant guaranteed capture.","ED173D","critical",3,3300,0.18,2)
++add("Combo","ComboCapsule","Combo","Capture chance increases with the target's active negative status effects.","18F8DE","status",3,2750,0.28,4)
++add("Energy","EnergyCapsule","Energy","Becomes more effective as the target's Energy decreases.","C452FF","energy",3,2800,0.33,4)
+ add("Master","MasterCapsule","Master","Guarantees the capture of an eligible wild pet.","FFCA32","guarantee",0,0,0,1)
+-add("Forest","LeafCapsule","Forest","Only for the Mythic Boss Pet of Forest.","A4E80D","boss",1,400,0.11,1,"Forest")
+-add("Desert","SandCapsule","Desert","Only for the Mythic Boss Pet of Desert.","FF9300","boss",2,400,0.11,1,"Desert")
+-add("FrozenTundra","FrostCapsule","Frozen Tundra","Only for the Mythic Boss Pet of Frozen Tundra.","1BBFFF","boss",3,400,0.11,1,"Ice")
+-add("Royal","RoyalCapsule","Royal","Only for the Mythic Boss Pet of Forgotten Kingdom.","BF36FF","boss",4,400,0.11,1,"Kingdom")
+-add("CelestialKingdom","CelestialKingdomCapsule","Celestial Kingdom","Only for the Mythic Boss Pet of Celestial Kingdom.","FFD32E","boss",5,400,0.11,1,"Celestial Kingdom")
+-add("Underworld","UnderworldCapsule","Underworld","Only for the Mythic Boss Pet of Underworld.","EC2109","boss",6,400,0.11,1,"Underworld")
++add("Forest","LeafCapsule","Forest","Only for the Mythic Boss Pet of Forest.","A4E80D","boss",1,4000,0.11,1,"Forest")
++add("Desert","SandCapsule","Desert","Only for the Mythic Boss Pet of Desert.","FF9300","boss",2,4000,0.11,1,"Desert")
++add("FrozenTundra","FrostCapsule","Frozen Tundra","Only for the Mythic Boss Pet of Frozen Tundra.","1BBFFF","boss",3,4000,0.11,1,"Ice")
++add("Royal","RoyalCapsule","Royal","Only for the Mythic Boss Pet of Forgotten Kingdom.","BF36FF","boss",4,4000,0.11,1,"Kingdom")
++add("CelestialKingdom","CelestialKingdomCapsule","Celestial Kingdom","Only for the Mythic Boss Pet of Celestial Kingdom.","FFD32E","boss",5,4000,0.11,1,"Celestial Kingdom")
++add("Underworld","UnderworldCapsule","Underworld","Only for the Mythic Boss Pet of Underworld.","EC2109","boss",6,4000,0.11,1,"Underworld")
+ local levels: any = {Forest=1, Desert=2, Ice=3, Kingdom=4, ["Celestial Kingdom"]=5, Underworld=6}
+ function Catalog.stockChance(id:string, zone:string, questComplete:boolean):number
+     local entry=Catalog.byId[id]
+--- a/ReplicatedStorage.Shared.Config.BalanceTuning.luau
++++ nw/ReplicatedStorage.Shared.Config.BalanceTuning.luau
+@@ -29,14 +29,17 @@
+ 
+ Tuning.inventoryCapacity = 48 -- different capsules, items and name tags; was 24
+ 
++-- Everything in Cash is worth 10 times more since 2026-12-24 (owner): income here, prices and rewards in their
++-- own files. Both sets carry it, so originalRatio stays what it was.
++Tuning.cashScale = 10
+ -- Income. `original` is what the game used until 2026-12-22 and what it goes back to when switched off.
+ local original = {
+-	biomes = { Forest = 1, Desert = 3, Ice = 6, Kingdom = 10 } :: { [string]: number },
++	biomes = { Forest = 10, Desert = 30, Ice = 60, Kingdom = 100 } :: { [string]: number },
+ 	rarities = { Common = 1, Uncommon = 1.5, Rare = 2.5, Epic = 4, Legendary = 6.5, Mythic = 10, Exotic = 16, Ancient = 25 } :: { [string]: number },
+ 	offlinePercent = 0.25, offlineHours = 8,
+ }
+ local proposed = {
+-	biomes = { Forest = 1, Desert = 1.5, Ice = 2, Kingdom = 2.5 } :: { [string]: number }, -- higher wild levels already pay more
++	biomes = { Forest = 10, Desert = 15, Ice = 20, Kingdom = 25 } :: { [string]: number }, -- higher wild levels already pay more
+ 	rarities = { Common = 1, Uncommon = 1.5, Rare = 2.5, Epic = 3.5, Legendary = 5, Mythic = 7, Exotic = 9, Ancient = 12 } :: { [string]: number },
+ 	offlinePercent = 0.10, offlineHours = 8,
+ }
+--- a/ReplicatedStorage.Shared.Config.Battle.luau
++++ nw/ReplicatedStorage.Shared.Config.Battle.luau
+@@ -57,7 +57,7 @@
+ 	wildLevels = Tuning.wildLevels,
+ 
+ 	capsule = {
+-		price = 50, -- Cash
++		price = 500, -- Cash
+ 		rarityBase = Tuning.capture.rarityBase,
+ 		minChance = Tuning.capture.minChance,
+ 		maxChance = Tuning.capture.maxChance,
+--- a/ReplicatedStorage.Shared.Config.Commerce.luau
++++ nw/ReplicatedStorage.Shared.Config.Commerce.luau
+@@ -2,8 +2,8 @@
+ -- Offline prototype: coefficients selected within Coder/Atlas delegated scope.
+ return {
+ 	enabled = true, -- Chefe, 2026-12-10: after the Studio playtest of buy, sell and Equip Best
+-	rarityBase = { Common = 25, Uncommon = 75, Rare = 200, Epic = 500, Legendary = 1250, Mythic = 3000, Exotic = 7500, Ancient = 20000, Exclusive = 20000 }, -- Epic and above: PLACEHOLDER
+-	perLevel = 5,
++	rarityBase = { Common = 250, Uncommon = 750, Rare = 2000, Epic = 5000, Legendary = 12500, Mythic = 30000, Exotic = 75000, Ancient = 200000, Exclusive = 200000 }, -- Epic and above: PLACEHOLDER
++	perLevel = 50,
+ 	quoteSeconds = 30,
+ 	keepLastPet = false, -- Nova contract did not approve a last-pet sale restriction
+ 	-- Nova v1 uses client GUIDs, with no server admission cursor. Never prune
+--- a/ReplicatedStorage.Shared.Config.DailyBundle.luau
++++ nw/ReplicatedStorage.Shared.Config.DailyBundle.luau
+@@ -23,7 +23,7 @@
+ -- one price for every bundle (Chefe 2026-12-11): R$ 240, whatever the pet
+ DailyBundle.tierRange = { Mythic = { 1, 1 }, Exotic = { 1, 1 } }
+ -- contents at R$ 199; they are multiplied by price / 199 (x1 to x2.3) and rounded
+-DailyBundle.cash = { min = 9000, max = 13000, step = 500 } -- Cash
++DailyBundle.cash = { min = 90000, max = 130000, step = 5000 } -- Cash
+ DailyBundle.capsules = { min = 5, max = 8 } -- Pet Capsules
+ DailyBundle.xp = { min = 400, max = 600, step = 50 } -- player XP
+ DailyBundle.petLevel = 1
+--- a/ReplicatedStorage.Shared.Config.Economy.luau
++++ nw/ReplicatedStorage.Shared.Config.Economy.luau
+@@ -7,6 +7,7 @@
+ local Economy = {
+ 	startingCash = 0,
+ 	incomeTickSeconds = 1,
++	noBiomeBaseValue = Tuning.cashScale, -- pets of no biome (starters, event pets)
+ 
+ 	-- Individual size rolled at spawn. sizeFactor multiplies income and model scale.
+ 	sizeMin = 0.8,
+--- a/ReplicatedStorage.Shared.Config.Species.luau
++++ nw/ReplicatedStorage.Shared.Config.Species.luau
+@@ -62,7 +62,7 @@
+ 		biome = "Forest",
+ 		rarity = "Common",
+ 		modelName = "AcornSquirrel",
+-		spawnWeight = 70,
++		spawnWeight = 55,
+ 		heightStuds = 3.5,
+ 	},
+ 	HoppingMushroom = {
+@@ -72,7 +72,7 @@
+ 		biome = "Forest",
+ 		rarity = "Uncommon",
+ 		modelName = "HoppingMushroom",
+-		spawnWeight = 25,
++		spawnWeight = 27,
+ 		heightStuds = 4.5,
+ 	},
+ 	BranchDeer = {
+@@ -82,7 +82,7 @@
+ 		biome = "Forest",
+ 		rarity = "Rare",
+ 		modelName = "BranchDeer",
+-		spawnWeight = 5,
++		spawnWeight = 15,
+ 		heightStuds = 8,
+ 	},
+ 	RunningCactus = {
+@@ -92,7 +92,7 @@
+ 		biome = "Desert",
+ 		rarity = "Common",
+ 		modelName = "RunningCactus",
+-		spawnWeight = 70,
++		spawnWeight = 55,
+ 		heightStuds = 5.5,
+ 	},
+ 	BallScorpion = {
+@@ -102,7 +102,7 @@
+ 		biome = "Desert",
+ 		rarity = "Uncommon",
+ 		modelName = "BallScorpion",
+-		spawnWeight = 25,
++		spawnWeight = 27,
+ 		heightStuds = 3.5,
+ 	},
+ 	SunCamel = {
+@@ -112,7 +112,7 @@
+ 		biome = "Desert",
+ 		rarity = "Rare",
+ 		modelName = "SunCamel",
+-		spawnWeight = 5,
++		spawnWeight = 15,
+ 		heightStuds = 8,
+ 	},
+ 
+@@ -135,7 +135,7 @@
+ 		biome = "Forest",
+ 		rarity = "Legendary",
+ 		modelName = "SpiritWolf",
+-		spawnWeight = 1,
++		spawnWeight = 0.7,
+ 		heightStuds = 9,
+ 	},
+ 	MoonKitsune = {
+@@ -145,7 +145,7 @@
+ 		biome = "Forest",
+ 		rarity = "Mythic",
+ 		modelName = "MoonKitsune",
+-		spawnWeight = 0.5,
++		spawnWeight = 0.2,
+ 		heightStuds = 9,
+ 	},
+ 	TwilightGolem = {
+@@ -155,7 +155,7 @@
+ 		biome = "Forest",
+ 		rarity = "Exotic",
+ 		modelName = "TwilightGolem",
+-		spawnWeight = 0.25,
++		spawnWeight = 0.08,
+ 		heightStuds = 11,
+ 	},
+ 	ElderTreeSeraph = {
+@@ -165,7 +165,7 @@
+ 		biome = "Forest",
+ 		rarity = "Ancient",
+ 		modelName = "ElderTreeSeraph",
+-		spawnWeight = 0.1,
++		spawnWeight = 0.02,
+ 		heightStuds = 12,
+ 	},
+ 	EmberLizard = {
+@@ -185,7 +185,7 @@
+ 		biome = "Desert",
+ 		rarity = "Legendary",
+ 		modelName = "SandWyrm",
+-		spawnWeight = 1,
++		spawnWeight = 0.7,
+ 		heightStuds = 8,
+ 	},
+ 	EclipseSphinx = {
+@@ -195,7 +195,7 @@
+ 		biome = "Desert",
+ 		rarity = "Mythic",
+ 		modelName = "EclipseSphinx",
+-		spawnWeight = 0.5,
++		spawnWeight = 0.2,
+ 		heightStuds = 8,
+ 	},
+ 	MirageDjinn = {
+@@ -205,7 +205,7 @@
+ 		biome = "Desert",
+ 		rarity = "Exotic",
+ 		modelName = "MirageDjinn",
+-		spawnWeight = 0.25,
++		spawnWeight = 0.08,
+ 		heightStuds = 8,
+ 	},
+ 	AnubisSovereign = {
+@@ -215,7 +215,7 @@
+ 		biome = "Desert",
+ 		rarity = "Ancient",
+ 		modelName = "AnubisSovereign",
+-		spawnWeight = 0.1,
++		spawnWeight = 0.02,
+ 		heightStuds = 10,
+ 	},
+ 	Tusklet = {
+@@ -225,7 +225,7 @@
+ 		biome = "Ice",
+ 		rarity = "Common",
+ 		modelName = "Tusklet",
+-		spawnWeight = 70,
++		spawnWeight = 55,
+ 		heightStuds = 3.5,
+ 	},
+ 	SnowHorn = {
+@@ -235,7 +235,7 @@
+ 		biome = "Ice",
+ 		rarity = "Uncommon",
+ 		modelName = "SnowHorn",
+-		spawnWeight = 25,
++		spawnWeight = 27,
+ 		heightStuds = 6,
+ 	},
+ 	FrostClaw = {
+@@ -245,7 +245,7 @@
+ 		biome = "Ice",
+ 		rarity = "Rare",
+ 		modelName = "FrostClaw",
+-		spawnWeight = 5,
++		spawnWeight = 15,
+ 		heightStuds = 6,
+ 	},
+ 	SilverwardBear = {
+@@ -265,7 +265,7 @@
+ 		biome = "Ice",
+ 		rarity = "Legendary",
+ 		modelName = "SaberTooth",
+-		spawnWeight = 1,
++		spawnWeight = 0.7,
+ 		heightStuds = 6,
+ 	},
+ 	Valkyra = {
+@@ -275,7 +275,7 @@
+ 		biome = "Ice",
+ 		rarity = "Mythic",
+ 		modelName = "Valkyra",
+-		spawnWeight = 0.5,
++		spawnWeight = 0.2,
+ 		heightStuds = 11,
+ 	},
+ 	Behemoth = {
+@@ -285,7 +285,7 @@
+ 		biome = "Ice",
+ 		rarity = "Exotic",
+ 		modelName = "Behemoth",
+-		spawnWeight = 0.25,
++		spawnWeight = 0.08,
+ 		heightStuds = 12,
+ 	},
+ 	Oblivion = {
+@@ -295,7 +295,7 @@
+ 		biome = "Ice",
+ 		rarity = "Ancient",
+ 		modelName = "Oblivion",
+-		spawnWeight = 0.1,
++		spawnWeight = 0.02,
+ 		heightStuds = 9,
+ 	},
+ 	CobbleRat = {
+@@ -305,7 +305,7 @@
+ 		biome = "Kingdom",
+ 		rarity = "Common",
+ 		modelName = "CobbleRat",
+-		spawnWeight = 70,
++		spawnWeight = 55,
+ 		heightStuds = 3,
+ 	},
+ 	NightCrow = {
+@@ -315,7 +315,7 @@
+ 		biome = "Kingdom",
+ 		rarity = "Uncommon",
+ 		modelName = "NightCrow",
+-		spawnWeight = 25,
++		spawnWeight = 27,
+ 		heightStuds = 4,
+ 	},
+ 	AshenHound = {
+@@ -325,7 +325,7 @@
+ 		biome = "Kingdom",
+ 		rarity = "Rare",
+ 		modelName = "AshenHound",
+-		spawnWeight = 5,
++		spawnWeight = 15,
+ 		heightStuds = 5,
+ 	},
+ 	DreadOwl = {
+@@ -345,7 +345,7 @@
+ 		biome = "Kingdom",
+ 		rarity = "Legendary",
+ 		modelName = "PhantomSteed",
+-		spawnWeight = 1,
++		spawnWeight = 0.7,
+ 		heightStuds = 8,
+ 	},
+ 	RuinedDragon = {
+@@ -355,7 +355,7 @@
+ 		biome = "Kingdom",
+ 		rarity = "Mythic",
+ 		modelName = "RuinedDragon",
+-		spawnWeight = 0.5,
++		spawnWeight = 0.2,
+ 		heightStuds = 10,
+ 	},
+ 	Vespernox = {
+@@ -365,7 +365,7 @@
+ 		biome = "Kingdom",
+ 		rarity = "Exotic",
+ 		modelName = "Vespernox",
+-		spawnWeight = 0.25,
++		spawnWeight = 0.08,
+ 		heightStuds = 8,
+ 	},
+ 	FallenGargoyle = {
+@@ -375,7 +375,7 @@
+ 		biome = "Kingdom",
+ 		rarity = "Ancient",
+ 		modelName = "FallenGargoyle",
+-		spawnWeight = 0.1,
++		spawnWeight = 0.02,
+ 		heightStuds = 9,
+ 	},
+ 	-- Krampus Awakening reward (2026-12-22). Stays usable after the event ends.
+--- a/ReplicatedStorage.TravelerShop.ShopData.luau
++++ nw/ReplicatedStorage.TravelerShop.ShopData.luau
+@@ -15,19 +15,19 @@
+ 
+ -- id = model name in ReplicatedStorage.Assets.Capsules. Capsules only differ in catch chance and look.
+ D.Items = {
+-	{ id = "QuickCapsule", name = "Quick Capsule", price = 150, blurb = "Red and white, built for speed.",
++	{ id = "QuickCapsule", name = "Quick Capsule", price = 1500, blurb = "Red and white, built for speed.",
+ 		hint = "Help the Fisherman at the Waterfall Lake", unlock = { quest = "Fisher" } },
+-	{ id = "LeafCapsule", name = "Nature Capsule", price = 400, blurb = "The only capsule that can catch Bram's pet.",
++	{ id = "LeafCapsule", name = "Nature Capsule", price = 4000, blurb = "The only capsule that can catch Bram's pet.",
+ 		hint = "Ask the Fisherman about the Nature Capsule", unlock = { key = "fisherman", field = "natureTold" } },
+-	{ id = "TimerCapsule", name = "Timer Capsule", price = 250, blurb = "Ticks louder with every turn of the battle.",
++	{ id = "TimerCapsule", name = "Timer Capsule", price = 2500, blurb = "Ticks louder with every turn of the battle.",
+ 		hint = "Help the Thirsty Man in the Desert", unlock = { quest = "Thirsty" } },
+-	{ id = "SandCapsule", name = "Desert Capsule", price = 400, blurb = "The only capsule that can catch the Old Mummy's pet.",
++	{ id = "SandCapsule", name = "Desert Capsule", price = 4000, blurb = "The only capsule that can catch the Old Mummy's pet.",
+ 		hint = "Ask the Thirsty Man about the Desert Capsule", unlock = { key = "thirstyMan", field = "desertTold" } },
+-	{ id = "LastChanceCapsule", name = "Last Chance Capsule", price = 250, blurb = "For the final throw, when it really counts.",
++	{ id = "LastChanceCapsule", name = "Last Chance Capsule", price = 2500, blurb = "For the final throw, when it really counts.",
+ 		hint = "Help the Ice Fisherman at the Frozen Lake", unlock = { quest = "IceFisher" } },
+-	{ id = "FrostCapsule", name = "Frost Capsule", price = 400, blurb = "The only capsule that can catch Mr. Frost's pet.",
++	{ id = "FrostCapsule", name = "Frost Capsule", price = 4000, blurb = "The only capsule that can catch Mr. Frost's pet.",
+ 		hint = "Ask the Ice Fisherman about the Frost Capsule", unlock = { key = "iceFisherman", field = "frostTold" } },
+-	{ id = "RoyalCapsule", name = "Royal Capsule", price = 400, blurb = "The only capsule that can catch Sir Gareth's pet.",
++	{ id = "RoyalCapsule", name = "Royal Capsule", price = 4000, blurb = "The only capsule that can catch Sir Gareth's pet.",
+ 		hint = "Ask the Old Man about the Royal Capsule", unlock = { key = "oldMan", field = "royalTold" } },
+ } :: { Item }
+ 
+--- a/ServerScriptService.Server.AdminTesting.TestProfile.luau
++++ nw/ServerScriptService.Server.AdminTesting.TestProfile.luau
+@@ -12,7 +12,7 @@
+ 
+ function Profile.new(items: number, capsules: number, cash: number?): any
+ 	local data = {
+-		test = true, cash = cash or 1000, playerTotalXp = 0, capsules = capsules, capsuleStock = {},
++		test = true, cash = cash or 10000, playerTotalXp = 0, capsules = capsules, capsuleStock = {},
+ 		inventory = { items = {} }, animals = {},
+ 	}
+ 	Profile.stock(data, items, capsules)
+--- a/ServerScriptService.Server.Phase18.MerchantCatalogues.luau
++++ nw/ServerScriptService.Server.Phase18.MerchantCatalogues.luau
+@@ -1,10 +1,10 @@
+ --!strict
+ -- The four OFFICIAL catalogues (owner, 2026-12-22; docs/npc/MERCHANT_CATALOGUES.md). Products, order, availability
+--- words, chances and quantities are approved. The PRICES are version 4, accepted on 2026-12-22 together with the
++-- words, chances and quantities are approved. The PRICES are version 5: version 4 x10 with all Cash (owner, 2026-12-24). Version 4 was accepted on 2026-12-22 with the
+ -- new income (docs/phase18/ECONOMY_BALANCE.md). Version 3 prices: EconomyProposal.
+ -- Change them here only, and raise `version` with every change.
+ -- Server only: chances are not for clients.
+-local CONFIRM_FROM = 2000 -- anything this dear asks first
++local CONFIRM_FROM = 20000 -- anything this dear asks first
+ local CONFIRM = { Forest = true, Desert = true, FrozenTundra = true, Royal = true, Master = true } -- these always ask, whatever they cost
+ local AVAILABILITY = table.freeze({ -- chance to appear in one two-hour rotation
+ 	Guaranteed = 1, Frequent = 0.75, Occasional = 0.40, Rare = 0.15, VeryRare = 0.05, ExtremelyRare = 0.01,
+@@ -12,10 +12,10 @@
+ local C, I = "Capsule", "BattleItem"
+ -- One price per product, the same in every shop. A biome capsule is the dearest product of its shop.
+ local PRICES: { [string]: number } = {
+-	SmallPotion = 40, Antidote = 50, Basic = 50, EnergyPotion = 80, Potion = 90, -- a new player's shelf: seconds of play
+-	Quick = 750, AttackBoost = 800, DefenseBoost = 800, Purify = 1000, MegaPotion = 1500, MegaEnergyPotion = 1500,
+-	Time = 2500, Energy = 4000, Revive = 5000, Ultra = 6000, LastChance = 8000, Combo = 12000, Critical = 15000,
+-	Forest = 15000, Desert = 35000, FrozenTundra = 75000, Master = 120000, Royal = 150000, -- 10 to 20 minutes of settled play
++	SmallPotion = 400, Antidote = 500, Basic = 500, EnergyPotion = 800, Potion = 900, -- a new player's shelf: seconds of play
++	Quick = 7500, AttackBoost = 8000, DefenseBoost = 8000, Purify = 10000, MegaPotion = 15000, MegaEnergyPotion = 15000,
++	Time = 25000, Energy = 40000, Revive = 50000, Ultra = 60000, LastChance = 80000, Combo = 120000, Critical = 150000,
++	Forest = 150000, Desert = 350000, FrozenTundra = 750000, Master = 1200000, Royal = 1500000, -- 10 to 20 minutes of settled play
+ }
+ 
+ -- Row: kind, registry id, availability, min stock, max stock. Row order = shelf and camera order.
+@@ -60,7 +60,7 @@
+ 	catalogues[id] = out
+ end
+ return {
+-	version = 4, confirmFrom = CONFIRM_FROM, availability = AVAILABILITY, catalogues = catalogues,
++	version = 5, confirmFrom = CONFIRM_FROM, availability = AVAILABILITY, catalogues = catalogues,
+ 	productsApproved = true,
+-	approved = true, -- version 4 prices accepted 2026-12-22. Set to false with any new value: LiveAdapter then refuses to start outside Studio
++	approved = true, -- version 5 prices ordered by the owner 2026-12-24. Set to false with any new value: LiveAdapter then refuses to start outside Studio
+ }
+--- a/ServerScriptService.Server.Phase18.QuestTuning.luau
++++ nw/ServerScriptService.Server.Phase18.QuestTuning.luau
+@@ -18,9 +18,9 @@
+ 		RelicGuardian = { speciesId = "PhantomSteed", level = 30, speciesApproved = true, levelApproved = true },
+ 	},
+ 	rewards = { -- capsule = Phase 04 registry id
+-		MissingCatch = { cash = 2500, playerXp = 250, capsule = "Forest", approved = true },
+-		LastDrop = { cash = 10000, playerXp = 500, capsule = "Desert", approved = true },
+-		FrozenTrial = { cash = 25000, playerXp = 1000, capsule = "FrozenTundra", approved = true },
+-		RoyalRelic = { cash = 75000, playerXp = 2000, capsule = "Royal", approved = true },
++		MissingCatch = { cash = 25000, playerXp = 250, capsule = "Forest", approved = true },
++		LastDrop = { cash = 100000, playerXp = 500, capsule = "Desert", approved = true },
++		FrozenTrial = { cash = 250000, playerXp = 1000, capsule = "FrozenTundra", approved = true },
++		RoyalRelic = { cash = 750000, playerXp = 2000, capsule = "Royal", approved = true },
+ 	},
+ })
+--- a/ServerScriptService.Server.Services.AdminService.luau
++++ nw/ServerScriptService.Server.Services.AdminService.luau
+@@ -21,7 +21,7 @@
+ 	[1339904938] = true,
+ 	[1014591054] = true,
+ }
+-local MAX_CASH, MAX_CAPSULES, MAX_SPEED = 1_000_000_000, 1000, 200
++local MAX_CASH, MAX_CAPSULES, MAX_SPEED = 10_000_000_000, 1000, 200
+ local MAX_SPINS, MAX_SPIN_STOCK = 1000, 1_000_000 -- per action / most a save can hold
+ local MAX_ANNOUNCEMENT, MAX_LOG = 120, 40
+ local DAY = 86400
+--- a/ServerScriptService.Server.Services.AnimalService.luau
++++ nw/ServerScriptService.Server.Services.AnimalService.luau
+@@ -232,6 +232,12 @@
+ 	model:ScaleTo(targetScale(record, model))
+ 	placing[record.id] = true
+ 	local ok, position, area = pcall(WildSpawnPlacement.Find, areas, model, rng, available)
++	-- A species' own small area fills up fast. Use the whole biome then: dropping the pet and rolling again
++	-- made the common ones rarer and the rare ones more common than their spawnWeight.
++	local anywhere = spawnAreasByBiome[biomeId]
++	if ok and not position and not rare and anywhere and anywhere ~= areas then
++		ok, position, area = pcall(WildSpawnPlacement.Find, anywhere, model, rng, available)
++	end
+ 	placing[record.id] = nil
+ 	if not ok or not position or not area then
+ 		model:Destroy()
+--- a/ServerScriptService.Server.Services.GlobalCodes.luau
++++ nw/ServerScriptService.Server.Services.GlobalCodes.luau
+@@ -18,7 +18,7 @@
+ local KEY, TOPIC = "all", "GlobalCodes"
+ local REFRESH = 300
+ local MAX_CODES = 100
+-GlobalCodes.LIMITS = { cash = 10_000_000, capsules = 1000, spins = 100, xp = 100_000 } :: { [string]: number }
++GlobalCodes.LIMITS = { cash = 100_000_000, capsules = 1000, spins = 100, xp = 100_000 } :: { [string]: number }
+ GlobalCodes.MAX_NAME = 24
+ GlobalCodes.MAX_DAYS = 365
+ 
+--- a/ServerScriptService.Server.Services.ProfileMigration.luau
++++ nw/ServerScriptService.Server.Services.ProfileMigration.luau
+@@ -67,7 +67,7 @@
+ 					Config.Rarities[species.rarity].multiplier,
+ 					"Rarity income is not configured: " .. species.rarity
+ 				)
+-				perSecond += (if species.biome then Config.Biomes[species.biome].baseValue else 1) * multiplier * saved.size * factor
++				perSecond += (if species.biome then Config.Biomes[species.biome].baseValue else Config.Economy.noBiomeBaseValue) * multiplier * saved.size * factor
+ 			else
+ 				perSecond += AnimalMath.ValuePerSecond(
+ 					saved.speciesId,
+--- a/ServerScriptService.TutorialServer.luau
++++ nw/ServerScriptService.TutorialServer.luau
+@@ -10,7 +10,7 @@
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ local ServerScriptService = game:GetService("ServerScriptService")
+ 
+-local REWARD = 250
++local REWARD = 2500
+ local MIN_SECONDS = 20 -- a real run takes ~1-2 min; blocks "start" + instant "complete"
+ 
+ local Folder = ReplicatedStorage:FindFirstChild("Tutorial")
+--- a/StarterPlayer.StarterPlayerScripts.Client.AdminTesting.Pages.Reports.luau
++++ nw/StarterPlayer.StarterPlayerScripts.Client.AdminTesting.Pages.Reports.luau
+@@ -40,7 +40,7 @@
+ Pages["Economy Testing"] = function(p, app)
+ 	local info = W.readout(p, 0, 330, 1250, 370)
+ 	W.title(p, "Temporary economy", 0, 0, 600)
+-	local cash = W.stepper(p, "Cash", 0, 40, 300, { value = 1000, min = 0, max = 1e9, step = 500 })
++	local cash = W.stepper(p, "Cash", 0, 40, 300, { value = 10000, min = 0, max = 1e10, step = 5000 })
+ 	local xp = W.stepper(p, "Player XP", 315, 40, 300, { value = 0, min = 0, max = 1e9, step = 500 })
+ 	W.button(p, "Set", 630, 68, 300, C.on, function()
+ 		app.send("economy.set", { cash = cash.value, playerXp = xp.value })
+--- a/StarterPlayer.StarterPlayerScripts.Client.DesignUI.Screens.AdminPanel.luau
++++ nw/StarterPlayer.StarterPlayerScripts.Client.DesignUI.Screens.AdminPanel.luau
+@@ -176,7 +176,7 @@
+ 	local playerMax, petMax = Config.Progression.player.maxLevel, Config.Progression.pet.maxLevel
+ 	local page = pages.Player
+ 	row(page, 0, "Player level", { 1, 5, 10, 15, 20, playerMax }, plain, "level", { kind = "level", hint = `1-{playerMax}` })
+-	row(page, 110, "Add cash", { 1000, 10000, 100000, 1000000, 10000000 }, plus, "cash", { kind = "setCash", hint = "Total $" })
++	row(page, 110, "Add cash", { 10000, 100000, 1000000, 10000000, 100000000 }, plus, "cash", { kind = "setCash", hint = "Total $" })
+ 	row(page, 220, "Add capsules", { 5, 25, 100, 1000 }, plus, "capsules")
+ 	row(page, 330, "Add Lucky Wheel spins", { 1, 10, 100, 1000 }, plus, "spins")
+ 	row(page, 440, "Level of every pet owned", { 1, 5, 15, petMax }, plain, "petLevels", { kind = "petLevels", hint = `1-{petMax}` })
+--- a/StarterPlayer.StarterPlayerScripts.TutorialClient.luau
++++ nw/StarterPlayer.StarterPlayerScripts.TutorialClient.luau
+@@ -6,7 +6,7 @@
+ --      back to your base -> pets earn Cash -> Daily Reward. Each step has an instruction card,
+ --      a chunky bobbing 3D arrow + ground chevron trail (world targets) and/or a pulsing ring on the HUD button,
+ --      and auto-advances when the game state changes (attributes / existing remotes).
+---   3. "You're ready!" card; the server pays the one-time reward ($250) and saves the flag.
++--   3. "You're ready!" card; the server pays the one-time reward ($2500) and saves the flag.
+ -- Replay: Settings -> TUTORIAL fires ReplicatedStorage.Tutorial.Replay (BindableEvent).
+ -- Built with the game's DesignUI primitives (Html.panel / Html.plate / HudImages).
+ local ContextActionService = game:GetService("ContextActionService")
+@@ -180,7 +180,7 @@
+ rays.ImageColor3 = GOLD
+ local cashIcon = Html.icon(fBody, "cash", { name = "CashIcon", x = 444 - 150, y = 110, w = 140, h = 140 })
+ cashIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+-local cashText = Html.label(fBody, { name = "Amount", text = "+$250", ts = 84, font = "Num", color = C.Cash, stroke = 12, x = 380, y = 50, w = 420, h = 120, ax = "Left" })
++local cashText = Html.label(fBody, { name = "Amount", text = "+$2500", ts = 84, font = "Num", color = C.Cash, stroke = 12, x = 380, y = 50, w = 420, h = 120, ax = "Left" })
+ local fText = Html.label(fBody, {
+ 	text = "Explore biomes, collect wild pets and grow your base.\nTalk to NPCs with a  !  for quests.",
+ 	ts = 25, font = "Bold", color = C.Muted, x = 40, y = 214, w = 808, h = 80, wrap = true, lineHeight = 1.1,
