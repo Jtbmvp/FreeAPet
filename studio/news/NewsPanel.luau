@@ -13,7 +13,7 @@ local HEAD = 92 -- "All Updates"
 local LIST_X, LIST_W = 14, 398
 local BANNER_H, BANNER_GAP = 104, 12
 local PAGE_X = 430
-local PAGE_W = 722 -- the content; the scroll bar stands to its right
+local PAGE_W = 748 -- the content; the scroll bar stands to its right
 local PAD = 30 -- text and pictures inside the content
 
 local NewsPanel = {}
@@ -24,6 +24,11 @@ local function picture(parent, image, z)
 		Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = z or 1,
 	})
 	return art, Html.make("UIScale", art)
+end
+
+-- Where a picture goes inside a rounded frame: under the border, so no corner of it shows outside.
+local function window(face, w, h)
+	return Html.box(face, { name = "Window", x = 3, y = 3, w = w - 6, h = h - 6, clip = true })
 end
 
 -- Colour over a picture, from clear to `alpha`.
@@ -88,25 +93,26 @@ function NewsPanel.new(stage, updates)
 		local b = { hover = false }
 		local button = Html.make("TextButton", list, { Name = "Update" .. i, Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(LIST_W, BANNER_H), LayoutOrder = i })
 		local face = Html.box(button, { name = "Face", w = LIST_W, h = BANNER_H, bg = "17142A", r = 6, clip = true })
-		local art, zoom = picture(face, update.image)
-		tint(face, grad[2], 0, 0.35, 0.92)
-		tint(face, INK2, 90, 0, 0.55, 3)
+		local view = window(face, LIST_W, BANNER_H)
+		local _, zoom = picture(view, update.image)
+		tint(view, grad[2], 0, 0.05, 0.85)
+		tint(view, INK2, 90, 0, 0.55, 3)
 		if update.icon then
 			Html.icon(face, update.icon, { x = 12, y = 9, w = 86, h = 86, rot = -8, z = 4 })
 		end
-		local name = Html.label(face, { name = "Name", text = update.title, ts = 28, stroke = 8, strokeColor = INK2, ax = "Right", x = 100, y = 16, w = LIST_W - 118, h = 40, z = 5 })
+		local name = Html.label(face, { name = "Name", text = update.title, ts = 21, stroke = 7, strokeColor = INK2, ax = "Right", x = 100, y = 16, w = LIST_W - 118, h = 40, z = 5 })
 		name.TextScaled = true
-		Html.make("UITextSizeConstraint", name, { MaxTextSize = 31, MinTextSize = 12 })
+		Html.make("UITextSizeConstraint", name, { MaxTextSize = 24, MinTextSize = 12 })
 		Html.label(face, { name = "Version", text = update.version, ts = 22, font = "Num", stroke = 6, strokeColor = INK2, color = C.Muted, ax = "Right", x = 100, y = 60, w = LIST_W - 118, h = 28, z = 5 })
 		Html.box(face, { name = "Border", w = LIST_W, h = BANNER_H, r = 6, b = 5, bc = INK2, z = 6 })
 		local rim = Html.box(face, { name = "Rim", x = 5, y = 5, w = LIST_W - 10, h = BANNER_H - 10, r = 3, b = 3, bc = grad[1], z = 6 }):FindFirstChildOfClass("UIStroke")
-		local veil = Html.box(face, { name = "Veil", size = UDim2.fromScale(1, 1), bg = INK2, alpha = 0.32, z = 4 })
+		local veil = Html.box(view, { name = "Veil", size = UDim2.fromScale(1, 1), bg = INK2, alpha = 0.18, z = 4 })
 		local function dress()
 			local on = self.Selected == i
 			rim.Color = if on then C.Gold else grad[1]:Lerp(Color3.new(1, 1, 1), if b.hover then 0.6 else 0)
 			rim.Thickness = if on then 6 else 3
 			Motion.tween(rim, 0.15, { Transparency = if on or b.hover then 0 else 0.45 })
-			Motion.tween(veil, 0.15, { BackgroundTransparency = if on or b.hover then 1 else 0.68 })
+			Motion.tween(veil, 0.15, { BackgroundTransparency = if on or b.hover then 1 else 0.82 })
 			Motion.tween(zoom, 0.25, { Scale = if b.hover and not Motion.Reduced then 1.1 elseif on then 1.05 else 1 })
 		end
 		local function hover(on)
@@ -118,7 +124,7 @@ function NewsPanel.new(stage, updates)
 		button.SelectionGained:Connect(function() hover(true) end)
 		button.SelectionLost:Connect(function() hover(false) end)
 		button.Activated:Connect(function() self:Select(i) end)
-		b.button, b.dress, b.art = button, dress, art
+		b.button, b.dress = button, dress
 		banners[i] = b
 		dress()
 	end
@@ -166,7 +172,7 @@ function NewsPanel.new(stage, updates)
 			local row = Html.make("Frame", page, { Name = "Scene", Size = UDim2.fromOffset(PAGE_W, 322), LayoutOrder = 5 })
 			local w = PAGE_W - 2 * PAD
 			local frame = Html.box(row, { name = "Frame", x = PAD, y = 4, w = w, h = 312, bg = "17142A", r = 6, clip = true })
-			picture(frame, update.scene)
+			picture(window(frame, w, 312), update.scene)
 			Html.box(frame, { name = "Border", w = w, h = 312, r = 6, b = 5, bc = INK2, z = 3 })
 			Html.box(frame, { name = "Rim", x = 5, y = 5, w = w - 10, h = 302, r = 3, b = 3, bc = grad[1], z = 3 })
 		end
