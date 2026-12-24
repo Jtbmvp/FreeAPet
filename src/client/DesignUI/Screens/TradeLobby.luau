@@ -27,16 +27,15 @@ function TradeLobby.new(stage)
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ScrollBarThickness = 14,
-		ScrollBarImageColor3 = Color3.fromHex("8a8d93"),
+		ScrollBarImageColor3 = Color3.fromHex("93F31E"),
 	})
 	Html.make("UIPadding", scroll, { PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 24), PaddingTop = UDim.new(0, 24), PaddingBottom = UDim.new(0, 24) })
 	Html.make("UIListLayout", scroll, { Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder })
 
 	local empty = Html.make("Frame", self.Body, { Name = "Empty", Size = UDim2.fromScale(1, 1), Visible = false })
-	local ring = Html.box(empty, { name = "Ring", x = 379, y = 130, w = 150, h = 150, r = UDim.new(0.5, 0) })
-	Html.make("UIStroke", ring, { Thickness = 5, Color = Color3.new(1, 1, 1), Transparency = 0.65, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, BorderStrokePosition = Enum.BorderStrokePosition.Inner })
-	local q = Html.label(ring, { text = "?", ts = 72 })
-	q.TextTransparency = 0.6
+	Html.box(empty, { name = "Backdrop", x = 24, y = 24, w = 860, h = 552, grad = { "263E47", "151629" }, b = 4 })
+	local icon = Html.icon(empty, "trade", { x = 354, y = 74, w = 200, h = 200, rot = -12 })
+	Html.bob(icon, 4)
 	Html.label(empty, { text = "No one to trade with", ts = 40, stroke = 8, x = 0, y = 296, w = 908, h = 49 })
 	Html.label(empty, { text = "You're the only player in this server.", ts = 24, font = "Body", color = C.Muted, x = 0, y = 361, w = 908, h = 30 })
 
@@ -48,12 +47,13 @@ function TradeLobby.new(stage)
 		end
 		empty.Visible, scroll.Visible = #list == 0, #list > 0
 		for i, p in list do
-			local f = Html.box(scroll, { name = "Player" .. i, w = 860, h = 104, bg = C.Dark, alpha = 0.4, r = 9, b = 4, order = i })
+			local f = Html.box(scroll, { name = "Player" .. i, w = 860, h = 104, grad = { "324966", "212238" }, r = 9, b = 4, order = i })
+			Html.inlay(f, 860, 104, "trade")
 			local sc = Html.make("UIScale", f)
 			local av = Html.box(f, { name = "Avatar", x = 20, y = 16, w = 72, h = 72, bg = p.color, r = UDim.new(0.5, 0), b = 4 })
 			Html.label(av, { text = string.sub(p.name, 1, 1), ts = 32, stroke = 6 })
 			Html.label(f, { text = p.name, ts = 30, x = 110, y = 18, w = 480, h = 37, ax = "Left" })
-			Html.label(f, { text = if p.rate then "$" .. string.format("%.2f", p.rate) .. "/s" else "—", ts = 22, font = "Body", color = C.Cash, x = 110, y = 55, w = 480, h = 27, ax = "Left" })
+			Html.label(f, { text = if p.rate then "$" .. require(game:GetService("ReplicatedStorage").Shared.Format).Commas(p.rate, 2) .. "/s" else "—", ts = 22, font = "Body", color = C.Cash, x = 110, y = 55, w = 480, h = 27, ax = "Left" })
 			if p.waiting then
 				local spin = Html.box(f, { name = "Spin", x = 500, y = 40, w = 24, h = 24, r = UDim.new(0.5, 0) })
 				local st = Html.make("UIStroke", spin, { Thickness = 4, Color = C.Gold, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, BorderStrokePosition = Enum.BorderStrokePosition.Inner })

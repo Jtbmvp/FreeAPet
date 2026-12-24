@@ -62,7 +62,7 @@ end
 function RewardData.Describe(prize: Prize): string
 	local parts = {}
 	if prize.cash then
-		table.insert(parts, `${prize.cash}`)
+		table.insert(parts, `${require(game:GetService("ReplicatedStorage").Shared.Format).Commas(prize.cash)}`)
 	end
 	if prize.capsules then
 		table.insert(parts, `{prize.capsules} Capsule{if prize.capsules == 1 then "" else "s"}`)

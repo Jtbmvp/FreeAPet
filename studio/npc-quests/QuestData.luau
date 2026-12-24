@@ -111,7 +111,7 @@ QuestData.Npcs = {
 	},
 } :: { [string]: Npc }
 function QuestData.DescribeReward(reward: { cash: number, capsules: number }): string
-	return `${reward.cash} + {reward.capsules} Pet Capsule{if reward.capsules == 1 then "" else "s"}`
+	return `${require(game:GetService("ReplicatedStorage").Shared.Format).Commas(reward.cash)} + {reward.capsules} Pet Capsule{if reward.capsules == 1 then "" else "s"}`
 end
 
 return QuestData

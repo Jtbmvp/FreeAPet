@@ -28,6 +28,7 @@ local store: DataStore? = nil
 local codes: { [string]: Code } = {}
 local loaded = false
 local started = false
+local failing = false -- say it once, not at every try
 
 function GlobalCodes.CleanName(text: unknown): string?
 	if type(text) ~= "string" or #text > 64 then
@@ -126,8 +127,10 @@ local function load(): boolean
 		return ((store :: DataStore):GetAsync(KEY, options))
 	end)
 	if ok then
+		failing = false
 		read(result)
-	else
+	elseif not failing then
+		failing = true
 		warn(`[GlobalCodes] could not read the list: {result}`)
 	end
 	return ok
@@ -182,8 +185,15 @@ function GlobalCodes.Start()
 	end
 	started = true
 	task.spawn(function()
+		local retry = 15
 		while true do
-			task.wait(if load() then REFRESH else 15)
+			if load() then
+				retry = 15
+				task.wait(REFRESH)
+			else
+				task.wait(retry)
+				retry = math.min(retry * 2, 60)
+			end
 		end
 	end)
 	task.spawn(function()

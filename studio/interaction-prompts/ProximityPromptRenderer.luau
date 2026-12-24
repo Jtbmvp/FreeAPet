@@ -237,6 +237,8 @@ end
 
 local function release(state: State)
 	following[state] = nil
+	-- A conversation hides every screen and shows them again: a box that ended meanwhile came back unseen and took the clicks.
+	state.group.Visible = false
 	if bound and next(following) == nil then
 		bound = false
 		RunService:UnbindFromRenderStep(FOLLOW)
