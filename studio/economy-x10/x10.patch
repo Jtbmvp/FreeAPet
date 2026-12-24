@@ -202,7 +202,7 @@
  		rarity = "Common",
  		modelName = "AcornSquirrel",
 -		spawnWeight = 70,
-+		spawnWeight = 55,
++		spawnWeight = 50,
  		heightStuds = 3.5,
  	},
  	HoppingMushroom = {
@@ -229,7 +229,7 @@
  		rarity = "Common",
  		modelName = "RunningCactus",
 -		spawnWeight = 70,
-+		spawnWeight = 55,
++		spawnWeight = 50,
  		heightStuds = 5.5,
  	},
  	BallScorpion = {
@@ -328,7 +328,7 @@
  		rarity = "Common",
  		modelName = "Tusklet",
 -		spawnWeight = 70,
-+		spawnWeight = 55,
++		spawnWeight = 50,
  		heightStuds = 3.5,
  	},
  	SnowHorn = {
@@ -391,7 +391,7 @@
  		rarity = "Common",
  		modelName = "CobbleRat",
 -		spawnWeight = 70,
-+		spawnWeight = 55,
++		spawnWeight = 50,
  		heightStuds = 3,
  	},
  	NightCrow = {
