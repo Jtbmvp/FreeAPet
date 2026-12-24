@@ -16,7 +16,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local REWARD = 2500
 local MIN_SECONDS = 20 -- a real run takes ~1-2 min; blocks "start" + instant "complete"
-local STEPS = { "Travel", "Find the pet", "Battle and catch", "Cash", "Team", "Daily reward", "Lucky Wheel", "Store", "News", "Quests and Index" }
+local STEPS = { "Travel", "Find the pet", "Battle and catch", "Equip" }
 local TIPS = { lost = true, quests = true, trade = true, index = true, wheel = true, pvp = true, desert = true }
 
 local Folder = ReplicatedStorage:FindFirstChild("Tutorial")

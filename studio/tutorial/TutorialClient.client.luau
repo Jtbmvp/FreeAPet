@@ -2,8 +2,8 @@
 -- TutorialClient: the first minutes of the game, taught while playing.
 --   After the first pet, one question: START TUTORIAL or SKIP. Then a thin bar at the top says ONE short thing,
 --   a soft outline glides to the button that matters, small dots on the ground lead to the pet. Skip is always there.
---   Steps: Travel to the Forest, find an Acorn Squirrel, battle it and catch it when it is weak (it goes to the base by
---   itself), Cash, team, daily reward, Lucky Wheel, Store, News, Quests and Index.
+--   Steps: Travel to the Forest, find an Acorn Squirrel, battle it and catch it when it is weak, then see it
+--   in Pets and equip it. That is the end.
 --   Afterwards, a few one-time tips appear only when their moment comes (Trade, PvP, the Desert...).
 -- Every step is a `view`: it reads the game a few times a second and answers what to say and where to point, so
 -- leaving the path (closing a window, losing a fight, going back) never breaks it.
@@ -28,12 +28,16 @@ local Replay = Folder:WaitForChild("Replay") :: BindableEvent
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared:WaitForChild("Format"))
 local GameRemotes = require(Shared:WaitForChild("Remotes"))
+local Species = require(Shared:WaitForChild("Config")).Species
+local TabletData = require(player:WaitForChild("PlayerScripts"):WaitForChild("Client"):WaitForChild("UI"):WaitForChild("TabletData"))
 
 local Core = player:WaitForChild("PlayerScripts"):WaitForChild("Client"):WaitForChild("DesignUI"):WaitForChild("Core")
 local Theme = require(Core.Theme)
 local Html = require(Core.Html)
 local Icons = Html.Icons
 local Motion = require(Core.Motion)
+local Juice = require(Core.Juice)
+local PetStage = require(Core.PetStage)
 
 local WHITE = Color3.new(1, 1, 1)
 local WARM = Color3.fromHex("FFE9A8")
@@ -118,7 +122,7 @@ end)
 skip.MouseLeave:Connect(function()
 	skip.TextColor3 = Color3.fromHex("B9B6C9")
 end)
-local STEP_COUNT = 10
+local STEP_COUNT = 4
 local dashes = make("Frame", bar, {
 	Name = "Progress", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, FACE_H + 9), Size = UDim2.fromOffset(STEP_COUNT * 18, 4), BackgroundTransparency = 1,
 })
@@ -724,22 +728,47 @@ local function battleView(): View
 	return {}
 end
 
--- A window worth knowing: open it, a few seconds to look around, close it.
-local function visit(window: string, button_: string, ask: string, say_: string, image: string?): View
-	if panel(window) then
-		if not run.opened then
-			run.opened, run.since = true, os.clock()
-		end
-		if os.clock() - run.since > 6 then
-			return closeFirst()
-		end
-		return { text = say_, icon = image }
-	elseif run.opened then
-		return { done = true }
-	elseif openWindow() then
-		return closeFirst()
+-- The player's pets as the server has them, asked again twice a second while the last step needs them.
+local known: { [string]: string } = {} -- id -> state when the tutorial began
+local caught: any = nil -- the pet caught in this run
+local equipped, asking_, askedAt = false, false, 0
+local function readPets(remember: boolean?)
+	if asking_ or (not remember and os.clock() - askedAt < 0.5) then
+		return
 	end
-	return { text = ask, icon = image, ui = hudItem(button_) }
+	asking_, askedAt = true, os.clock()
+	task.spawn(function()
+		local data = TabletData.Get()
+		for _, pet in if data then data.pets else {} do
+			if remember then
+				known[pet.id] = pet.state
+			elseif not known[pet.id] then
+				caught = pet
+			end
+		end
+		-- A twin of the new pet is as good: it only has to join the team now.
+		for _, pet in if data and caught and not remember then data.pets else {} do
+			if pet.speciesId == caught.speciesId and pet.state == "Following" and known[pet.id] ~= "Following" then
+				equipped = true
+			end
+		end
+		asking_ = false
+	end)
+end
+local function textIn(parent: any, name: string): string
+	local l = parent and parent:FindFirstChild(name, true)
+	return if l and l:IsA("TextLabel") then l.Text else ""
+end
+-- Its card in the Pets window; one that is already in the team carries a check.
+local function cardOf(open: any, name: string): GuiObject?
+	local grid = open:FindFirstChild("Grid", true)
+	for _, card in if grid then grid:GetChildren() else {} do
+		local label = if card:IsA("GuiObject") then textIn(card, "Name") else ""
+		if label ~= "" and (label == name or name:sub(-#label - 1) == " " .. label) and not card:FindFirstChild("Check", true) then
+			return card
+		end
+	end
+	return nil
 end
 
 local STEPS: { { key: string, view: () -> View } } = {
@@ -772,10 +801,10 @@ local STEPS: { { key: string, view: () -> View } } = {
 		end,
 	},
 	{
-		key = "cash",
+		key = "equip",
 		view = function()
 			if (attribute("CarryCount") or 0) > 0 then -- battles off: a pet is carried home by hand
-				run.since = os.clock()
+				run.captured = true
 				if not inLobby() then
 					return goTo("Lobby", "Lobby", "Take it to your base. Open *Travel*")
 				elseif openWindow() then
@@ -784,125 +813,38 @@ local STEPS: { { key: string, view: () -> View } } = {
 				return { text = "Follow the dots to *your base*", icon = Icons.bringhome or Icons.pets, world = myBase() }
 			elseif fighting() then
 				return {}
+			elseif not run.captured or equipped then
+				return { done = true } -- nothing was caught in three tries, or the new pet is in the team
 			end
-			local around: { GuiObject } = {}
-			for _, name in { "CashHolder", "Rate" } do
-				local g = hudItem(name)
-				if g then
-					table.insert(around, g)
-				end
+			readPets()
+			if not caught and os.clock() - run.since < 3 then
+				return {} -- its name is on the way
 			end
-			local block = hudItem("CashBlock")
-			for _, d in if block then block:GetDescendants() else {} do
-				if d:IsA("TextLabel") and d.Text:find("$", 1, true) and onScreen(d) then
-					table.insert(around, d)
-				end
-			end
-			return {
-				text = if run.captured then "It's already in your base, earning *Cash* for you!" else "Pets in your base earn *Cash* every second",
-				icon = Icons.cash, ui = if #around > 0 then around else nil,
-				done = os.clock() - run.since > 6,
-			}
-		end,
-	},
-	{
-		key = "team",
-		view = function()
+			local species = caught and Species[caught.speciesId]
+			local name = if species then species.displayName else "new pet"
 			local open = panel("Pets")
-			if open then
-				if not run.opened then
-					run.opened, run.since = true, os.clock()
+			if not open then
+				if openWindow() then
+					return closeFirst()
 				end
-				local chip = open:FindFirstChild("Team", true)
-				return { text = if battlesOn() then "Up to *3 pets* fight by your side. The rest earn Cash" else "Up to *3 pets* walk with you. The rest earn Cash", icon = Icons.pets, ui = chip, done = os.clock() - run.since > 7 }
-			elseif run.opened then
-				return { done = true }
-			elseif openWindow() then
-				return closeFirst()
+				return { text = `Your *{name}* is in *Pets*. Open it`, icon = Icons.pets, ui = hudItem("pets") }
 			end
-			return { text = "Meet your team. Open *Pets*", icon = Icons.pets, ui = hudItem("pets") }
-		end,
-	},
-	{
-		key = "daily",
-		view = function()
-			local claim = find("DailyRewardGui", "Claim")
+			if not run.opened then
+				run.opened, run.since = true, os.clock()
+			end
+			local detail = open:FindFirstChild("Detail", true)
+			local button_ = detail and detail:FindFirstChild("Equip", true)
 			local ready = false
-			for _, d in if claim then claim:GetDescendants() else {} do
-				if d:IsA("TextLabel") and d.Text:upper():find("CLAIM") then
-					ready = true
-				end
+			for _, d in if button_ then button_:GetDescendants() else {} do
+				ready = ready or (d:IsA("TextLabel") and d.Text == "Equip")
 			end
-			if not ready then
-				return { done = true }
-			elseif onScreen(claim) then
-				run.opened = true
-				return { text = "Come back every day for a better prize", icon = Icons.calendar, ui = claim }
-			elseif run.opened then
-				return { done = true }
-			elseif openWindow() then
-				return closeFirst()
+			local picked = species and textIn(detail, "Name") == name
+			if picked and not ready then
+				return { text = `*{name}* is joining your team`, icon = Icons.pets } -- pressed: the server answers in a moment
+			elseif picked and os.clock() - run.since > 2.5 then
+				return { text = if battlesOn() then "*Equip* it to fight by your side" else "*Equip* it to walk with you", icon = Icons.pets, ui = button_ }
 			end
-			return { text = "*Daily Rewards*: one gift a day. Open the calendar", icon = Icons.calendar, ui = hudItem("MIDAS_Daily") }
-		end,
-	},
-	{
-		key = "wheel",
-		view = function()
-			local spin = find("DailyRewardGui", "Spin")
-			if spin and onScreen(spin) then
-				local reveal, free, turning = find("DailyRewardGui", "Reveal"), false, false
-				for _, d in spin:GetDescendants() do
-					if d:IsA("TextLabel") then
-						free, turning = free or d.Text == "SPIN!", turning or d.Text:find("Spinning", 1, true) ~= nil
-					end
-				end
-				if not run.opened then
-					run.opened, run.spun, run.since = true, false, os.clock()
-				end
-				if turning then
-					run.spun, run.since = true, os.clock()
-				end
-				if reveal and reveal.Visible then
-					return { text = "Nice! That prize is *yours*", icon = Icons.wheel, ui = reveal:FindFirstChild("Ok", true) }
-				elseif turning or (run.spun and os.clock() - run.since < 1) then
-					return { text = "Good luck!", icon = Icons.wheel }
-				elseif free and not run.spun then
-					return { text = "You have a *free spin*. Try it!", icon = Icons.wheel, ui = spin }
-				end
-				return closeFirst()
-			elseif run.opened then
-				return { done = true }
-			elseif openWindow() then
-				return closeFirst()
-			end
-			return { text = "Feeling lucky? Open the *Lucky Wheel*", icon = Icons.wheel, ui = hudItem("MIDAS_Spin") }
-		end,
-	},
-	{
-		key = "store",
-		view = function()
-			return visit("Shop", "shop", "Now the *Store*. Open it", "Capsules, potions and codes are *here*", Icons.shop)
-		end,
-	},
-	{
-		key = "news",
-		view = function()
-			return visit("News", "News", "See what's new. Open the *News*", "Every update is explained *here*", Icons.news)
-		end,
-	},
-	{
-		key = "more",
-		view = function()
-			if openWindow() then
-				run.since = os.clock()
-				return closeFirst()
-			end
-			local t = os.clock() - run.since
-			if t < 5.5 then
-				return { text = "People with a *!* need help. Your *Quests* are here", icon = Icons.questMark, ui = hudItem("TopQuests") }
-			end
-			return { text = "The *Index* keeps every pet you find", icon = Icons.index, ui = hudItem("index"), done = t > 10.5 }
+			return { text = if picked then `Here is your *{name}*!` else `Here is your *{name}*! {TAP()} it`, icon = Icons.pets, ui = species and cardOf(open, name) }
 		end,
 	},
 }
@@ -974,7 +916,7 @@ local function finish(mine: number)
 	given = nil
 	request("complete")
 	local began = os.clock()
-	while token == mine and (given == nil and os.clock() - began < 3 or away() or openWindow()) do
+	while token == mine and (given == nil and os.clock() - began < 3 or away()) do
 		clear()
 		task.wait(0.2)
 	end
@@ -1003,6 +945,8 @@ local function start()
 	local mine = token
 	run = { captured = false, tries = 0, opened = false, since = 0, empty = false }
 	lastResult, chosen = nil, nil
+	known, caught, equipped, asking_ = {}, nil, false, false
+	readPets(true)
 	button("Skip")
 	guided = true
 	progress(0)
@@ -1181,6 +1125,7 @@ GameRemotes.Get("StarterResult").OnClientEvent:Connect(function()
 end)
 
 ---------------------------------------------------------------- the question, once the first pet is chosen
+-- No window: a band across the screen, the player's own pet on one side, the first wild one on the other, face to face.
 local askGui = make("ScreenGui", playerGui, {
 	Name = "TutorialQuestion", ResetOnSpawn = false, IgnoreGuiInset = true, ScreenInsets = Enum.ScreenInsets.None, DisplayOrder = 47,
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Enabled = false,
@@ -1189,7 +1134,7 @@ local askDim = make("TextButton", askGui, {
 	Name = "Dim", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, Selectable = false,
 })
 local askHolder = make("Frame", askGui, {
-	Name = "Holder", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(980, 500), BackgroundTransparency = 1,
+	Name = "Holder", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(1500, 720), BackgroundTransparency = 1,
 })
 local askScale = make("UIScale", askHolder, {})
 local function fitQuestion()
@@ -1200,28 +1145,92 @@ local function fitQuestion()
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitQuestion)
 local G, INK2 = Theme.Grad, Html.INK2
-local question = Html.panel(askHolder, { name = "TutorialWelcome", x = 0, y = 0, w = 980, h = 500, grad = G.Gold, title = "Welcome!", icon = "star" })
-Html.label(question.Body, { text = "Welcome to Pet Battles!", ts = 58, font = "Num", stroke = 10, strokeColor = INK2, x = 0, y = 34, w = 968, h = 70 })
-Html.label(question.Body, {
-	text = "Want a quick tutorial? It takes about 2 minutes\nand you get a little Cash at the end!",
-	ts = 26, font = "Bold", color = Theme.Colors.Muted, x = 40, y = 118, w = 888, h = 80, wrap = true, lineHeight = 1.1,
+local TONE = { Glimmouse = "A66BFF", Plazadillo = "FF8A3C", Spoutle = "46B4FF" }
+local WILD_ID, WILD_TONE = "AcornSquirrel", "7BE05A"
+local BAND_H = 440
+
+local function edgeless(f: Frame, strong: number) -- solid in the middle, gone at both ends
+	local g = Instance.new("UIGradient")
+	g.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.27, strong), NumberSequenceKeypoint.new(0.73, strong), NumberSequenceKeypoint.new(1, 1),
+	})
+	g.Parent = f
+end
+local band = make("Frame", askHolder, {
+	Name = "Band", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(3400, 0), BackgroundColor3 = Color3.fromHex("120E24"),
 })
-local yes = Html.plate(question.Body, {
-	name = "Start", x = 84, y = 236, w = 470, h = 108, grad = G.Green, b = 5, r = 10, sh = 6, hi = 5, lo = 8,
-	text = "START TUTORIAL", ts = 38, stroke = 8, press = 5, pressScale = 0.97,
+edgeless(band, 0.06)
+for _, y in { 0, 1 } do
+	local rim = make("Frame", band, { Name = "Rim", AnchorPoint = Vector2.new(0.5, y), Position = UDim2.fromScale(0.5, y), Size = UDim2.new(1, 0, 0, 5), BackgroundColor3 = Color3.fromHex("FFD23C"), ZIndex = 2 })
+	edgeless(rim, 0)
+end
+
+-- One of the two pets: its light, its shadow on the band and the living model. `turn` is where the camera stands, so they face each other.
+local function fighter(side: number, size: number, turn: number, tone: string)
+	local home = UDim2.new(0.5, side * 545, 0.5, BAND_H / 2 + 8)
+	local holder = make("Frame", askHolder, { Name = "Pet", AnchorPoint = Vector2.new(0.5, 1), Position = home, Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, ZIndex = 3 })
+	local light = Juice.glow(holder, { pos = UDim2.fromScale(0.5, 0.55), w = size * 1.7, color = tone, alpha = 0.75, z = 1, pulse = 0.18, period = 1.6 })
+	Juice.glow(holder, { pos = UDim2.fromScale(0.5, 0.93), w = size * 0.8, h = size * 0.16, color = "000000", alpha = 0.7, z = 2 })
+	local pet = PetStage.new(holder, { name = "Stage", size = UDim2.fromScale(1, 1), z = 3 })
+	pet.OnBuilt = function()
+		pet.Camera.CFrame = CFrame.lookAt(pet.focus + CFrame.Angles(0, math.rad(turn), 0) * CFrame.Angles(-math.rad(8), 0, 0) * Vector3.new(0, 0, pet.distance), pet.focus)
+	end
+	return { side = side, home = home, holder = holder, light = light, pet = pet }
+end
+local mine, wild = fighter(-1, 470, 143, "FF8A3C"), fighter(1, 400, 217, WILD_TONE)
+
+local words = make("Frame", askHolder, { Name = "Words", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(760, BAND_H), BackgroundTransparency = 1, ZIndex = 5 })
+Html.label(words, { name = "Hello", text = "WELCOME TO", ts = 30, font = "Num", stroke = 6, strokeColor = INK2, color = "FFE9A8", x = 0, y = 24, w = 760, h = 40 })
+local title = make("Frame", words, { Name = "Title", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(380, 118), Size = UDim2.fromOffset(760, 120), BackgroundTransparency = 1 })
+local titleScale = make("UIScale", title, {})
+local name = Html.label(title, { name = "Name", text = "PET BATTLES!", ts = 84, font = "Num", stroke = 17, strokeColor = INK2, x = 0, y = 0, w = 760, h = 120 })
+make("UIGradient", name, { Rotation = 90, Color = ColorSequence.new(Color3.fromHex("FFF3B0"), Color3.fromHex("FFB01F")) })
+Html.label(words, {
+	name = "Offer", text = "Want a quick tutorial? It takes about 2 minutes\nand you get a little Cash at the end!",
+	ts = 25, font = "Bold", stroke = 4, strokeColor = INK2, x = 0, y = 186, w = 760, h = 76, lineHeight = 1.1,
 })
-local no = Html.plate(question.Body, {
-	name = "Skip", x = 584, y = 236, w = 300, h = 108, grad = G.Grey, b = 5, r = 10, sh = 6, hi = 5, lo = 8,
-	text = "SKIP", ts = 38, stroke = 8, press = 5, pressScale = 0.97,
+local yes = Html.plate(words, {
+	name = "Start", x = 62, y = 290, w = 420, h = 104, grad = G.Green, b = 5, r = 10, sh = 6, hi = 5, lo = 8,
+	text = "START TUTORIAL", ts = 35, stroke = 8, press = 5, pressScale = 0.97, hitY = 0,
 })
+local no = Html.plate(words, {
+	name = "Skip", x = 502, y = 290, w = 196, h = 104, grad = G.Grey, b = 5, r = 10, sh = 6, hi = 5, lo = 8,
+	text = "SKIP", ts = 35, stroke = 8, press = 5, pressScale = 0.97, hitY = 0,
+})
+local yesScale, noScale = make("UIScale", yes.Root, {}), make("UIScale", no.Root, {})
+local wordsScale = make("UIScale", words, {})
+
 local asked, asking = false, false
+local function strike(f: any) -- its own attack, played on the spot
+	local rig = f.pet.rig
+	if asking and rig and rig.attacks then
+		f.pet:PlayOnce(rig.attacks[1])
+	end
+end
 local function ask()
 	asked, asking = true, true
+	local data = TabletData.Get()
+	local own = data and data.pets[1]
+	local id = own and own.speciesId or "Plazadillo"
 	fitQuestion()
+	mine.light.ImageColor3 = Color3.fromHex(TONE[id] or "FF8A3C")
+	for f, species in { [mine] = id, [wild] = WILD_ID } do
+		f.pet:Set(species, if f == mine and own then own.stage else nil)
+		f.pet:SetActive(true)
+		f.holder.Position = f.home + UDim2.fromOffset(f.side * 900, 0)
+		Motion.tween(f.holder, 0.55, { Position = f.home }, "Quart", 0.12)
+	end
 	askGui.Enabled = true
-	Motion.tween(askDim, 0.25, { BackgroundTransparency = 0.45 })
-	question:Open()
+	Motion.tween(askDim, 0.3, { BackgroundTransparency = 0.4 })
+	Motion.tween(band, 0.35, { Size = UDim2.fromOffset(3400, BAND_H) }, "Quart")
+	wordsScale.Scale, titleScale.Scale, yesScale.Scale, noScale.Scale = 0, 0.5, 0, 0
+	Motion.tween(wordsScale, 0.35, { Scale = 1 }, "Quart", 0.15)
+	Motion.tween(titleScale, 0.5, { Scale = 1 }, "Back", 0.28)
+	Motion.tween(yesScale, 0.4, { Scale = 1 }, "Back", 0.5)
+	Motion.tween(noScale, 0.4, { Scale = 1 }, "Back", 0.58)
 	softSound()
+	task.delay(0.9, strike, mine)
+	task.delay(2.1, strike, wild)
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 		GuiService.SelectedObject = yes.Root:FindFirstChildWhichIsA("GuiButton", true)
 	end
@@ -1232,11 +1241,16 @@ local function answer(wanted: boolean)
 	end
 	asking = false
 	GuiService.SelectedObject = nil
-	Motion.tween(question.Scale, 0.14, { Scale = 0.85 }, "In")
-	Motion.tween(askDim, 0.14, { BackgroundTransparency = 1 })
-	task.delay(0.15, function()
-		question:Close()
+	for _, f in { mine, wild } do
+		Motion.tween(f.holder, 0.22, { Position = f.home + UDim2.fromOffset(f.side * 900, 0) }, "In")
+	end
+	Motion.tween(wordsScale, 0.16, { Scale = 0 }, "In")
+	Motion.tween(band, 0.2, { Size = UDim2.fromOffset(3400, 0) }, "In", 0.06)
+	Motion.tween(askDim, 0.24, { BackgroundTransparency = 1 })
+	task.delay(0.28, function()
 		askGui.Enabled = false
+		mine.pet:Destroy()
+		wild.pet:Destroy()
 		if wanted then
 			start()
 		else
