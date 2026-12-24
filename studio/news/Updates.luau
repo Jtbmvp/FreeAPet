@@ -39,68 +39,10 @@ local Updates: { Update } = {
 		},
 	},
 	{
-		title = "Tournaments", version = "v1.5.0", grad = "Gold", image = PHOTO.Kingdom, icon = "pvpTournament", demo = true,
-		headline = "A new champion every two hours",
-		text = "Sign up at the portal in the lobby. Win your matches, climb the bracket and take the crown in front of the whole server.",
-		scene = PHOTO.Lobby,
-		limited = {
-			text = "The first champions get something to remember it by.",
-			items = {
-				{ icon = "pvpCrown", name = "Champion Crown", rarity = "Legendary" },
-				{ icon = "pvpStreak", name = "Win Streak", rarity = "Epic" },
-				{ icon = "trophy", name = "First Trophy", rarity = "Mythic" },
-			},
-		},
-	},
-	{
-		title = "Biome Merchants", version = "v1.4.0", grad = "Orange", image = PHOTO.Desert, icon = "shop", demo = true,
-		headline = "Four shops, four keepers",
-		text = "GnomBert, Zahir, Mori and Sebastian opened their doors. Every biome has its own shelves, and the stock changes every two hours.",
-		scene = PHOTO.Forest,
-		limited = {
-			text = "Some capsules are on the shelf for one restock only.",
-			items = {
-				{ icon = "capsule", name = "Royal Capsule", rarity = "Mythic" },
-				{ icon = "capsule", name = "Master Capsule", rarity = "Ancient" },
-			},
-		},
-	},
-	{
-		title = "Lucky Forest", version = "v1.3.0", grad = "Green", image = PHOTO.Forest, icon = "luckClover", demo = true,
-		headline = "Luck is in the air",
-		text = "Server Luck raises the chance of rare pets for everybody in the server at the same time.",
-		scene = PHOTO.Desert,
-		limited = {
-			text = "Look for the glowing clover next to the Shop button.",
-			items = {
-				{ icon = "luckClover4", name = "Server Luck", rarity = "Rare" },
-				{ icon = "luckPotion", name = "Luck Potion", rarity = "Epic" },
-			},
-		},
-	},
-	{
-		title = "Trading Plaza", version = "v1.2.0", grad = "Purple", image = PHOTO.Lobby, icon = "trade", demo = true,
-		headline = "Swap pets with your friends",
-		text = "Pick a player, put your pets on the table and agree on the deal. Both sides must accept before anything changes hands.",
+		title = "Released", version = "v1.0.0", grad = "Green", image = PHOTO.Forest, icon = "pets", demo = true,
+		headline = "Pet Battles is out now!",
+		text = "Free a pet, build your base and explore four biomes full of wild friends. Thank you for playing!",
 		scene = PHOTO.Kingdom,
-	},
-	{
-		title = "Frozen Tundra", version = "v1.1.0", grad = "Blue", image = PHOTO.Ice, icon = "frostCrystal", demo = true,
-		headline = "A new biome under the ice",
-		text = "Snow without tracks, an igloo with its door open and cliffs of blue ice. New pets are hiding there.",
-		scene = PHOTO.Ice,
-	},
-	{
-		title = "Daily Rewards", version = "v1.0.5", grad = "Pink", image = PHOTO.Desert, icon = "calendar", demo = true,
-		headline = "Come back every day",
-		text = "Seven days of rewards and a free spin of the Lucky Wheel, every single day.",
-		scene = PHOTO.Lobby,
-	},
-	{
-		title = "Pet Battles", version = "v1.0.0", grad = "Cyan", image = PHOTO.Forest, icon = "pets", demo = true,
-		headline = "Welcome!",
-		text = "Free a pet, build your base and explore four biomes full of wild friends.",
-		scene = PHOTO.Forest,
 	},
 }
 
