@@ -49,7 +49,7 @@ Pictures: `assets/shop-icons/` are not uploaded, by the owner's choice (2026-12-
 - 2x XP is pet XP only (`ProgressionService.GrantPetXp`).
 - A locked capsule is never sold; a receipt for one waits (`NotProcessedYet`) until it is unlocked.
 - The Starter Pack leaves the Store after the purchase. A second one that was still paid for is delivered.
-- The Phase 18 merchants replace the Traveler's Shop while they are on, and have no Robux buttons.
+- The Phase 18 merchants replace the Traveler's Shop while they are on. Since 2026-12-24 they sell every capsule for Robux too (below).
 
 ## Look (restyle, 2026-12-23)
 
@@ -69,3 +69,14 @@ Only `ShopPanel` changed, plus one field (`minutes`) that `DesignHud` passes to 
 No box: the pack's own Emerald Mantis stands there, alive (`PetStage`, its real Idle clip). When the Shop opens, it throws the three tiles into place. Every 7 to 10 seconds, or
 when tapped, it plays its real `Attack_EmeraldSlice` and the slash crosses the card. Built only from pictures and models
 already in the game; everything pauses when the card is out of view and stays still with Reduced Motion.
+
+## Capsules for Robux at the four merchants (2026-12-24)
+
+`merchants.patch` = the seven scripts it touches. Next to BUY there is a second button with the Robux price (R, or R2).
+
+- Existing products reused: Quick 15, Time 25, Last Chance 25, Forest / Desert / Frozen Tundra / Royal 49.
+- New products: Basic 5, Energy 25, Ultra 29, Combo 35, Critical 39, Master 199. Prices are a proposal, not yet confirmed by the owner.
+- Same shelf rules as Cash: only what is in stock now, and a purchase takes one from that player's stock.
+- The capsule comes with the receipt (`RobuxShopService`), once per PurchaseId. The merchants have no quest locks, so while
+  they are on a paid biome capsule is delivered at once.
+- Tested in memory with an invented player (all 13 capsules); no real purchase and no playtest.

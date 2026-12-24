@@ -27,10 +27,17 @@ RobuxShop.vip = {
 	name = "VIP",
 	robux = 299,
 	passId = 2130289436,
-	icon = "",
+	icon = "rbxassetid://119254405885842",
 	cash = 1.1, -- applied after the 2x
+	xp = 1.1, -- pet EXP, applied after the 2x
+	petSlots = 10, -- on top of Progression.petLimit; never the team limit
+	capsule = "MasterCapsule", -- one, once per account (BoostService)
 	chatColor = "FFD23C",
 }
+
+-- Free Cash boosts, in percent (approved by the owner, 2026-12-23): Roblox friends in the same server, and
+-- Roblox Plus subscribers. They add up with each other and come after the 2x and VIP.
+RobuxShop.social = { friend = 5, friendMax = 25, plus = 10 }
 
 RobuxShop.kinds = {
 	{ id = "Cash", name = "2x Cash", desc = "Doubles all the Cash you earn.", color = "8CFF6A", c1 = "A6F08A", c2 = "2FA84F", fallback = "cash" },
@@ -39,27 +46,28 @@ RobuxShop.kinds = {
 } :: { Kind }
 
 RobuxShop.potions = {
-	{ id = "Cash30", kind = "Cash", label = "30 min", minutes = 30, robux = 49, productId = 3750349066, icon = "" },
-	{ id = "Cash60", kind = "Cash", label = "1 h", minutes = 60, robux = 89, productId = 3750349069, icon = "" },
-	{ id = "Cash90", kind = "Cash", label = "90 min", minutes = 90, robux = 119, productId = 3750349075, icon = "" },
-	{ id = "CashLifetime", kind = "Cash", label = "Lifetime", robux = 499, passId = 2129935919, icon = "" },
+	{ id = "Cash30", kind = "Cash", label = "30 min", minutes = 30, robux = 49, productId = 3750349066, icon = "rbxassetid://89195001168214" },
+	{ id = "Cash60", kind = "Cash", label = "1 h", minutes = 60, robux = 89, productId = 3750349069, icon = "rbxassetid://76745564876868" },
+	{ id = "Cash90", kind = "Cash", label = "90 min", minutes = 90, robux = 119, productId = 3750349075, icon = "rbxassetid://87563778359840" },
+	{ id = "CashLifetime", kind = "Cash", label = "Lifetime", robux = 499, passId = 2129935919, icon = "rbxassetid://84118666630548" },
 
-	{ id = "Catch30", kind = "Catch", label = "30 min", minutes = 30, robux = 49, productId = 3750349079, icon = "" },
-	{ id = "Catch60", kind = "Catch", label = "1 h", minutes = 60, robux = 89, productId = 3750349083, icon = "" },
-	{ id = "Catch90", kind = "Catch", label = "90 min", minutes = 90, robux = 119, productId = 3750349089, icon = "" },
-	{ id = "CatchLifetime", kind = "Catch", label = "Lifetime", robux = 499, passId = 2129411054, icon = "" },
+	{ id = "Catch30", kind = "Catch", label = "30 min", minutes = 30, robux = 49, productId = 3750349079, icon = "rbxassetid://115665549406903" },
+	{ id = "Catch60", kind = "Catch", label = "1 h", minutes = 60, robux = 89, productId = 3750349083, icon = "rbxassetid://137741096264767" },
+	{ id = "Catch90", kind = "Catch", label = "90 min", minutes = 90, robux = 119, productId = 3750349089, icon = "rbxassetid://97924849327715" },
+	{ id = "CatchLifetime", kind = "Catch", label = "Lifetime", robux = 499, passId = 2129411054, icon = "rbxassetid://108003619130769" },
 
-	{ id = "XP30", kind = "XP", label = "30 min", minutes = 30, robux = 49, productId = 3750349091, icon = "" },
-	{ id = "XP60", kind = "XP", label = "1 h", minutes = 60, robux = 89, productId = 3750349094, icon = "" },
-	{ id = "XP90", kind = "XP", label = "90 min", minutes = 90, robux = 119, productId = 3750349096, icon = "" },
-	{ id = "XPLifetime", kind = "XP", label = "Lifetime", robux = 499, passId = 2128651195, icon = "" },
+	{ id = "XP30", kind = "XP", label = "30 min", minutes = 30, robux = 49, productId = 3750349091, icon = "rbxassetid://109969461149268" },
+	{ id = "XP60", kind = "XP", label = "1 h", minutes = 60, robux = 89, productId = 3750349094, icon = "rbxassetid://85428358383010" },
+	{ id = "XP90", kind = "XP", label = "90 min", minutes = 90, robux = 119, productId = 3750349096, icon = "rbxassetid://102373235708293" },
+	{ id = "XPLifetime", kind = "XP", label = "Lifetime", robux = 499, passId = 2128651195, icon = "rbxassetid://127528105024279" },
 } :: { Potion }
 
 -- once per account
 RobuxShop.starter = {
 	id = "StarterPack",
 	name = "Starter Pack",
-	robux = 99,
+	robux = 29,
+	was = 200, -- shown struck through, chosen by the owner (2026-12-23). The pack was never sold at 200 (it was 99): settle before publishing
 	productId = 3750349099,
 	speciesId = "EmeraldMantis",
 	petLevel = 1,
@@ -67,7 +75,8 @@ RobuxShop.starter = {
 	potion = "XP30",
 }
 
--- the Traveler's Shop: capsule id (ShopData) -> product. One capsule per purchase.
+-- Capsules sold by the Traveler's Shop and the four merchants: saved id (Combat.Capsules `storage`) -> product.
+-- One capsule per purchase. The last six are sold by the merchants only.
 RobuxShop.capsules = {
 	QuickCapsule = { robux = 15, productId = 3750349102 },
 	TimerCapsule = { robux = 25, productId = 3750349104 },
@@ -76,6 +85,12 @@ RobuxShop.capsules = {
 	SandCapsule = { robux = 49, productId = 3750349115 },
 	FrostCapsule = { robux = 49, productId = 3750349120 },
 	RoyalCapsule = { robux = 49, productId = 3750349122 },
+	PetCapsule = { robux = 5, productId = 3750997507 }, -- Basic
+	EnergyCapsule = { robux = 25, productId = 3750997784 },
+	UltraCapsule = { robux = 29, productId = 3750997795 },
+	ComboCapsule = { robux = 35, productId = 3750997801 },
+	CriticalCapsule = { robux = 39, productId = 3750997811 },
+	MasterCapsule = { robux = 199, productId = 3750997821 },
 } :: { [string]: { robux: number, productId: number } }
 
 local potionById: { [string]: Potion } = {}
@@ -128,7 +143,8 @@ end
 RobuxShop.passes = passes
 
 -- player attributes the server publishes: VIP = true; Boost_<kind> = server time it ends, or -1 = Lifetime;
--- Potion_<id> = how many are in the inventory; CashBoost = the current Cash multiplier
+-- Potion_<id> = how many are in the inventory; CashBoost = the current Cash multiplier;
+-- FriendBoostPercent / PlusBoostPercent = the two free Cash boosts
 function RobuxShop.BoostAttribute(kind: string): string
 	return "Boost_" .. kind
 end

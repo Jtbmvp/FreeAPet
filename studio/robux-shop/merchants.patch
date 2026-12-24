@@ -1,0 +1,403 @@
+--- a/ReplicatedStorage.Shared.Config.RobuxShop.luau
++++ b/ReplicatedStorage.Shared.Config.RobuxShop.luau
+@@ -75,7 +75,8 @@
+ 	potion = "XP30",
+ }
+ 
+--- the Traveler's Shop: capsule id (ShopData) -> product. One capsule per purchase.
++-- Capsules sold by the Traveler's Shop and the four merchants: saved id (Combat.Capsules `storage`) -> product.
++-- One capsule per purchase. The last six are sold by the merchants only.
+ RobuxShop.capsules = {
+ 	QuickCapsule = { robux = 15, productId = 3750349102 },
+ 	TimerCapsule = { robux = 25, productId = 3750349104 },
+@@ -84,6 +85,12 @@
+ 	SandCapsule = { robux = 49, productId = 3750349115 },
+ 	FrostCapsule = { robux = 49, productId = 3750349120 },
+ 	RoyalCapsule = { robux = 49, productId = 3750349122 },
++	PetCapsule = { robux = 5, productId = 3750997507 }, -- Basic
++	EnergyCapsule = { robux = 25, productId = 3750997784 },
++	UltraCapsule = { robux = 29, productId = 3750997795 },
++	ComboCapsule = { robux = 35, productId = 3750997801 },
++	CriticalCapsule = { robux = 39, productId = 3750997811 },
++	MasterCapsule = { robux = 199, productId = 3750997821 },
+ } :: { [string]: { robux: number, productId: number } }
+ 
+ local potionById: { [string]: Potion } = {}
+--- a/ServerScriptService.Server.Phase18.LiveAdapter.luau
++++ b/ServerScriptService.Server.Phase18.LiveAdapter.luau
+@@ -7,6 +7,7 @@
+ --            guardian?(player, questId), news?(player, questId), told?(player, questId): see QuestConversation
+ --            sessionDetail?(player, npcId) -> string, sessionClosed(player, session, reason), purchaseAccepted(player, result), purchaseSaved(player, requestId)
+ local HttpService = game:GetService("HttpService")
++local MarketplaceService = game:GetService("MarketplaceService")
+ local Players = game:GetService("Players")
+ local RunService = game:GetService("RunService")
+ local Workspace = game:GetService("Workspace")
+@@ -48,6 +49,7 @@
+ 	local shop = require(script.Parent.MerchantShop).new({
+ 		now = unix, clock = os.clock, newId = newId,
+ 		isReady = PlayerData.IsReady, isBusy = Guard.IsBusy, get = PlayerData.Get,
++		promptRobux = live.promptRobux or function(player, productId) MarketplaceService:PromptProductPurchase(player, productId) end,
+ 		trySpend = PlayerState.TrySpend, refund = PlayerState.AddCash,
+ 		freeSlots = function(player)
+ 			local view = Inventory.Get(player, "All")
+@@ -75,6 +77,10 @@
+ 		end,
+ 		accepted = callbacks.purchaseAccepted,
+ 	}, sessions, Rotation.compile(Catalogue))
++	local RobuxService = live.RobuxShop or (if services then nil else require(Services.RobuxShopService))
++	if RobuxService then
++		RobuxService.OnCapsule = function(player, data, storage, purchaseId) shop:robuxPaid(player, data, storage, purchaseId) end
++	end
+ 	local encounters = require(script.Parent.QuestEncounters).new({ now = unix, newId = newId })
+ 	local rewardDeps = {
+ 		isReady = PlayerData.IsReady, isBusy = Guard.IsBusy, inBattle = inBattle, nearNpc = callbacks.nearNpc,
+--- a/ServerScriptService.Server.Phase18.MerchantShop.luau
++++ b/ServerScriptService.Server.Phase18.MerchantShop.luau
+@@ -1,12 +1,13 @@
+ --!strict
+ -- Authoritative shop: view, inspect, buy. No cameras, no asset transforms, no yields.
+ -- deps: now() (server Unix time), clock() (monotonic), newId(), isReady, isBusy, get,
+---       trySpend, refund, freeSlots(player), save(player, requestId), accepted(player, result)
++--       promptRobux(player, developer product id), trySpend, refund, freeSlots(player), save(player, requestId), accepted(player, result)
+ local Merchants = require(script.Parent.MerchantRegistry)
+ local Rotation = require(script.Parent.StockRotation)
+ local Ledger = require(script.Parent.StockLedger)
+ local Stock = require(script.Parent.Stock)
+ local Facts = require(script.Parent.ProductFacts)
++local RobuxShop = require(game:GetService("ReplicatedStorage").Shared.Config.RobuxShop)
+ 
+ local Shop = {}
+ Shop.__index = Shop
+@@ -17,11 +18,11 @@
+ 	for _, id in Merchants.order do
+ 		assert(compiled.byCatalogue[Merchants.byId[id].catalogueId], "missing catalogue " .. id)
+ 	end
+-	return setmetatable({ deps = deps, sessions = sessions, compiled = compiled, buckets = {}, confirmations = {} }, Shop) :: any
++	return setmetatable({ deps = deps, sessions = sessions, compiled = compiled, buckets = {}, confirmations = {}, offers = {} }, Shop) :: any
+ end
+ 
+ function Shop.forget(self: any, player: any)
+-	self.buckets[player], self.confirmations[player] = nil, nil
++	self.buckets[player], self.confirmations[player], self.offers[player] = nil, nil, nil
+ end
+ 
+ local function allowed(self: any, player: any): boolean
+@@ -41,16 +42,24 @@
+ 	return self.sessions:open(player, "Shop", merchant.id, merchant.interactionDistance)
+ end
+ 
++-- The Robux product of a capsule, or nil: { robux, productId }.
++local function robuxOf(product: any): any
++	if product.kind ~= "Capsule" then return nil end
++	local entry = RobuxShop.capsules[Stock.definition("Capsule", product.registryId).storage]
++	return if entry and entry.productId ~= 0 then entry else nil
++end
++
+ local function productView(self: any, data: any, merchant: any, product: any, rotation: number): any
+ 	local def = Stock.definition(product.kind, product.registryId)
+ 	local facts = Facts.of(product.kind, product.registryId)
+ 	local initial = Rotation.initial(self.compiled, merchant.id, product, rotation)
++	local robux = robuxOf(product)
+ 	local remaining = math.max(0, initial - Ledger.bought(data, rotation, merchant.id, product.productId))
+ 	return {
+ 		productId = product.productId, kind = product.kind, registryId = product.registryId,
+ 		name = def.name, description = def.description, icon = def.icon,
+ 		effects = facts.effects, restrictions = facts.restrictions, note = facts.note,
+-		price = product.price, currency = product.currency, displayOrder = product.displayOrder,
++		price = product.price, currency = product.currency, robux = robux and robux.robux, displayOrder = product.displayOrder,
+ 		assetReference = product.assetReference, requiresConfirmation = product.requiresConfirmation,
+ 		stock = remaining, owned = Stock.count(data, product.kind, product.registryId),
+ 		status = if initial == 0 then "UNAVAILABLE" elseif remaining == 0 then "SOLD_OUT" else "AVAILABLE",
+@@ -170,4 +179,54 @@
+ 	return result
+ end
+ 
++-- The same capsule for Robux. request = { sessionId, productId, rotationKey }. Same rules as Cash: only what is on
++-- the shelf now. Opens Roblox's own prompt; the capsule comes with the receipt (RobuxShopService), never from here.
++function Shop.buyRobux(self: any, player: any, request: unknown): any
++	if type(request) ~= "table" then return refuse("InvalidRequest") end
++	local r = request :: any
++	for _, key in { "sessionId", "productId", "rotationKey" } do
++		if type(r[key]) ~= "string" then return refuse("InvalidRequest") end
++	end
++	if not allowed(self, player) then return refuse("RateLimited") end
++	local deps = self.deps
++	if not deps.isReady(player) then return refuse("ProfileNotReady") end
++	local data = deps.get(player)
++	local session, problem = self.sessions:check(player, r.sessionId, "Shop")
++	if not session then return refuse(problem) end
++	local merchant = Merchants.byId[session.npcId]
++	local product = self.compiled.byCatalogue[merchant.catalogueId].byId[r.productId]
++	local robux = product and robuxOf(product)
++	if not robux then return refuse("InvalidProduct") end
++	local rotation = Rotation.idAt(deps.now())
++	if r.rotationKey ~= Rotation.key(self.compiled, rotation) then return refuse("RotationChanged") end
++	local conflict = Ledger.conflict(data, rotation, self.compiled.version)
++	if conflict then return refuse(conflict) end
++	local current = productView(self, data, merchant, product, rotation)
++	if current.status ~= "AVAILABLE" then return refuse(current.status) end
++	if current.owned >= Stock.maxStack then return refuse("StackFull") end
++	if current.owned == 0 and deps.freeSlots(player) < 1 then return refuse("InventoryFull") end
++	if deps.isBusy(player) then return refuse("Busy") end
++	self.offers[player] = { product = product, merchant = merchant, rotation = rotation, developerProduct = robux.productId }
++	deps.promptRobux(player, robux.productId)
++	return { ok = true, code = "Prompted", developerProduct = robux.productId }
++end
++
++-- A paid capsule was just delivered. If it was bought here, it leaves this player's shelf and the merchant says thanks.
++-- No yields: the count is saved together with the capsule. A capsule from another shop changes nothing here.
++function Shop.robuxPaid(self: any, player: any, data: any, storage: string, purchaseId: string)
++	local entry, offer = RobuxShop.capsules[storage], self.offers[player]
++	if not entry or not offer or offer.developerProduct ~= entry.productId then return end
++	self.offers[player] = nil
++	local product, merchant = offer.product, offer.merchant
++	local rotation = Rotation.idAt(self.deps.now())
++	if rotation == offer.rotation and not Ledger.conflict(data, rotation, self.compiled.version) then
++		Ledger.record(data, rotation, self.compiled.version, merchant.id, product.productId,
++			{ id = purchaseId, product = product.productId, price = 0, at = self.deps.now() })
++	end
++	pcall(self.deps.accepted, player, {
++		ok = true, code = "Purchased", duplicate = false, robux = true, requestId = purchaseId, merchantId = merchant.id,
++		productId = product.productId, thanks = merchant.thanks, mood = merchant.mood,
++	})
++end
++
+ return Shop
+--- a/ServerScriptService.Server.Phase18.RequestGateway.luau
++++ b/ServerScriptService.Server.Phase18.RequestGateway.luau
+@@ -13,6 +13,7 @@
+ 	Close = { sessionId = true },
+ 	ShopView = { sessionId = true },
+ 	Buy = { sessionId = true, productId = true, rotationKey = true, requestId = true, confirmation = true },
++	BuyRobux = { sessionId = true, productId = true, rotationKey = true },
+ 	Tracker = {},
+ }
+ 
+@@ -52,6 +53,8 @@
+ 		return owner:choose(player, r.sessionId, r.option)
+ 	elseif action == "Buy" then
+ 		return self.shop:buy(player, r)
++	elseif action == "BuyRobux" then
++		return self.shop:buyRobux(player, r)
+ 	elseif action == "ShopView" then
+ 		local view = self.shop:view(player, r.sessionId)
+ 		return if view then { ok = true, view = view } else { ok = false, code = "InvalidSession" }
+--- a/ServerScriptService.Server.Phase18.ShopControls.luau
++++ b/ServerScriptService.Server.Phase18.ShopControls.luau
+@@ -19,6 +19,7 @@
+ 	Next = { Enum.KeyCode.Right, Enum.KeyCode.D, Enum.KeyCode.DPadRight, Enum.KeyCode.ButtonR1 },
+ 	Buy = { Enum.KeyCode.E, Enum.KeyCode.Return, Enum.KeyCode.ButtonA },
+ 	Cancel = { Enum.KeyCode.F, Enum.KeyCode.ButtonX }, -- only while a price waits for a yes
++	Robux = { Enum.KeyCode.R, Enum.KeyCode.ButtonR2 }, -- only for what is also sold for Robux
+ 	Close = { Enum.KeyCode.X, Enum.KeyCode.ButtonB },
+ 	Details = { Enum.KeyCode.I, Enum.KeyCode.ButtonY },
+ 	Nothing = { Enum.KeyCode.W, Enum.KeyCode.S, Enum.KeyCode.Up, Enum.KeyCode.Down, Enum.KeyCode.Space, Enum.KeyCode.Q },
+@@ -29,7 +30,7 @@
+ 	return "$" .. s
+ end
+ 
+--- pressed(action, how): "Previous" | "Next" | "Buy" | "Cancel" | "Details" | "Close"; how = "screen" | "key", for the log
++-- pressed(action, how): "Previous" | "Next" | "Buy" | "Robux" | "Cancel" | "Details" | "Close"; how = "screen" | "key", for the log
+ function Controls.new(shopName: string, pressed: (string, string) -> ()): any
+ 	local player = Players.LocalPlayer
+ 	local Core = player.PlayerScripts.Client.DesignUI.Core
+@@ -64,6 +65,8 @@
+ 	local buy = plate(bottom, { name = "Buy", x = 295, y = 196, w = 310, h = 92, grad = Theme.Grad.Green, text = "BUY", ts = 32, stroke = 7 }, "Buy")
+ 	local cancel = plate(bottom, { name = "Cancel", x = 460, y = 196, w = 310, h = 92, grad = Theme.Grad.Grey, text = "CANCEL", ts = 32, stroke = 7 }, "Cancel")
+ 	cancel:SetVisible(false)
++	local robux = plate(bottom, { name = "BuyRobux", x = 460, y = 196, w = 310, h = 92, grad = Theme.Grad.Gold, text = "R$", ts = 32, stroke = 7 }, "Robux")
++	robux:SetVisible(false)
+ 	local info = plate(bottom, { name = "Details", x = 786, y = 200, w = 84, h = 84, grad = Theme.Grad.Blue, text = "i", ts = 40, stroke = 7 }, "Details")
+ 
+ 	local left = group("Left", Vector2.new(0, 0.5), UDim2.new(0, 24, 0.5, 0), 112, 112)
+@@ -112,8 +115,8 @@
+ 	context.Parent = gui
+ 
+ 	-- The key next to the word, for the device in use. Touch needs none.
+-	local hints = { { buy, "Buy", 1, 3 }, { cancel, "Cancel", 1, 2 }, { close, "Close", 1, 2 } } -- plate, action, keyboard and controller entry of KEYS
+-	local words = { [buy] = "BUY", [cancel] = "CANCEL", [close] = "CLOSE SHOP" }
++	local hints = { { buy, "Buy", 1, 3 }, { cancel, "Cancel", 1, 2 }, { robux, "Robux", 1, 2 }, { close, "Close", 1, 2 } } -- plate, action, keyboard and controller entry of KEYS
++	local words = { [buy] = "BUY", [cancel] = "CANCEL", [robux] = "R$", [close] = "CLOSE SHOP" }
+ 	local images = {}
+ 	for _, h in hints do
+ 		images[h[1]] = Html.make("ImageLabel", h[1].Content, { Name = "Button", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.fromOffset(44, 44), Visible = false })
+@@ -178,7 +181,12 @@
+ 			status.Text = `{Controls.cash(p.price)}   ·   {word}`
+ 		end
+ 		words[buy] = if offer then "CONFIRM" else "BUY"
+-		buy.Root.Position = UDim2.fromOffset(if offer then 130 else 295, 196) -- alone in the middle, or beside Cancel
++		local both = p.robux ~= nil and not offer
++		if both then words[robux] = `R$ {p.robux}` end
++		robux:SetVisible(both)
++		robux:SetGrad(if open then Theme.Grad.Gold else Theme.Grad.Grey)
++		robux:SetOpacity(if s.locked then 0.65 else 1)
++		buy.Root.Position = UDim2.fromOffset(if offer or both then 130 else 295, 196) -- alone in the middle, or beside Cancel or the Robux price
+ 		cancel:SetVisible(offer ~= nil)
+ 		buy:SetGrad(if offer then Theme.Grad.Gold elseif open then Theme.Grad.Green else Theme.Grad.Grey)
+ 		relabel()
+@@ -192,6 +200,8 @@
+ 		previous:SetVisible(s.index > 1)
+ 		next_:SetVisible(s.index < s.total)
+ 	end
++	-- While Roblox's purchase window is open its keys (A, B, Return) must not press anything here.
++	function self.pause(on: boolean) context.Enabled = not on end
+ 	-- Only the merchant's line stays while the merchant is on screen.
+ 	function self.quiet(on: boolean)
+ 		for _, f in { bottom, left, right, corner, wallet, facts } do f.Visible = not on end
+--- a/ServerScriptService.Server.Phase18.ShopScene.luau
++++ b/ServerScriptService.Server.Phase18.ShopScene.luau
+@@ -4,6 +4,7 @@
+ -- stock and purchases are the server's answers.
+ local GuiService = game:GetService("GuiService")
+ local HttpService = game:GetService("HttpService")
++local MarketplaceService = game:GetService("MarketplaceService")
+ local Players = game:GetService("Players")
+ local SoundService = game:GetService("SoundService")
+ local UserInputService = game:GetService("UserInputService")
+@@ -21,6 +22,7 @@
+ Scene.PRODUCT_FOV = 50
+ Scene.INTRO = 2.4 -- seconds, the first visit of a play session: the whole shop, then its keeper; any press skips it
+ Scene.AGAIN = 1.5 -- every later visit: straight to the keeper, who greets again
++Scene.PROMPT_WAIT = 120 -- seconds Roblox's purchase window may stay open before the shop listens again
+ Scene.THANKS_AGAIN = 10 -- seconds before the camera visits the merchant again; the line always shows
+ -- Only while the shared audio system is off; with it, the merchant.* cues play.
+ Scene.SOUNDS = { open = "rbxassetid://9126283592", bought = "rbxassetid://1840076509", refused = "rbxassetid://9119717523", move = "rbxassetid://9119717523" }
+@@ -222,6 +224,44 @@
+ 		draw(v)
+ 	end
+ 
++	-- Roblox's own window asks for the yes and takes the Robux; the server delivers and then sends "Purchased".
++	local function buyRobux(v: any)
++		local p = v.view.products[v.index]
++		if v.busy or v.offer or v.camera.moving or not p.robux then return end
++		if p.status ~= "AVAILABLE" then
++			sound("refused")
++			v.controls.say(Merchants.messages[p.status], 3, RED)
++			return
++		end
++		v.busy = true
++		draw(v)
++		local answered: { [number]: boolean } = {}
++		local finished = MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, id)
++			if userId == player.UserId then answered[id] = true end
++		end)
++		v.controls.pause(true)
++		local r = v.request("BuyRobux", { sessionId = v.view.sessionId, productId = p.productId, rotationKey = v.view.rotationKey })
++		if r.ok then
++			local till = os.clock() + Scene.PROMPT_WAIT
++			while not v.closed and not answered[r.developerProduct] and os.clock() < till do task.wait() end
++			task.wait(0.2) -- the press that closed the window is not for the shop
++		end
++		finished:Disconnect()
++		v.busy = false
++		if v.closed then return end
++		v.controls.pause(false)
++		if ENDED[r.code] then
++			note(v, "server: " .. r.code)
++			finish(v, false)
++			return
++		elseif not r.ok then
++			sound("refused")
++			v.controls.say(r.message or NOTICE[r.code] or "That didn't go through. Try again.", 3.5, RED)
++			if r.code ~= "RateLimited" then refresh(v) end
++		end
++		draw(v)
++	end
++
+ 	-- Only after the server accepted a purchase. Pressing anything ends it early.
+ 	local function thank(v: any, body: any)
+ 		if v.lastPaid == body.requestId then return end
+@@ -252,6 +292,8 @@
+ 			close(v)
+ 		elseif action == "Buy" then
+ 			buy(v)
++		elseif action == "Robux" then
++			buyRobux(v)
+ 		elseif action == "Details" then -- stays open from product to product, to compare
+ 			v.details = not v.details
+ 			sound("move")
+@@ -343,7 +385,14 @@
+ 
+ 	function scene.event(kind: string, body: any)
+ 		local v = visit
+-		if kind == "Purchased" and v and v.controls and not v.closed and body.merchantId == v.merchant.id then thank(v, body) end
++		if kind == "Purchased" and v and v.controls and not v.closed and body.merchantId == v.merchant.id then
++			if body.robux then -- it came with the receipt, not as the answer to a request
++				sound("bought")
++				refresh(v)
++				if v.closed then return end
++			end
++			thank(v, body)
++		end
+ 	end
+ 
+ 	function scene.restocked(view: any)
+--- a/ServerScriptService.Server.Services.RobuxShopService.luau
++++ b/ServerScriptService.Server.Services.RobuxShopService.luau
+@@ -1,6 +1,6 @@
+ --!strict
+ -- Grants the developer products of Config.RobuxShop (2026-12-23): timed potions, the Starter Pack and the
+--- Traveler's Shop capsules. Same contract as DailyBundleService: the PurchaseId and what it gave go into
++-- capsules of the Traveler's Shop and the four merchants. Same contract as DailyBundleService: the PurchaseId and what it gave go into
+ -- the profile together, and PurchaseGranted is only answered once that save is confirmed. A retried
+ -- receipt finds the PurchaseId and gives nothing again.
+ -- Called from ServerLuckService.ProcessReceipt, the place's only ProcessReceipt.
+@@ -11,6 +11,7 @@
+ 
+ local Config = require(ReplicatedStorage.Shared.Config)
+ local Shop = require(ReplicatedStorage.Shared.Config.RobuxShop)
++local Capsules = require(ReplicatedStorage.Shared.Combat.Capsules)
+ local AnimalService = require(script.Parent.AnimalService)
+ local BoostService = require(script.Parent.BoostService)
+ local HomeService = require(script.Parent.HomeService)
+@@ -18,6 +19,8 @@
+ local PlayerDataService = require(script.Parent.PlayerDataService)
+ 
+ local RobuxShopService = {}
++-- The merchants (Phase18.LiveAdapter) hear about a paid capsule here: (player, data, capsule id, PurchaseId). Must not yield.
++RobuxShopService.OnCapsule = nil :: ((Player, any, string, string) -> ())?
+ local SAVE_WAIT = 25 -- seconds a receipt waits for its save before Roblox is told to retry later
+ local KEEP = 300 -- PurchaseIds remembered per player; the oldest go first
+ 
+@@ -81,7 +84,11 @@
+ local function capsuleUnlocked(data: any, id: string): boolean
+ 	local shop = require(ServerScriptService:WaitForChild("TravelerShop") :: ModuleScript) :: any
+ 	local item = require(ReplicatedStorage.TravelerShop.ShopData).ById[id]
+-	return item ~= nil and shop.IsUnlocked(data, item)
++	local merchants = ReplicatedStorage:FindFirstChild("Phase18")
++	if not item or (merchants and merchants:GetAttribute("Shops") == true) then
++		return true -- the merchants sell to everyone: no quest stands before their capsules
++	end
++	return shop.IsUnlocked(data, item)
+ end
+ 
+ -- No yields: everything lands in one profile snapshot.
+@@ -95,11 +102,23 @@
+ 		BoostService.AddPotion(player, data, potion.id, 1)
+ 		text = `+1 {kind.name} potion ({potion.label}). Use it from your Inventory!`
+ 	elseif item.type == "capsule" then
+-		if type(data.capsuleStock) ~= "table" then
+-			data.capsuleStock = {}
++		if item.id == "PetCapsule" then
++			data.capsules += 1 -- the Basic ones have their own counter
++		else
++			if type(data.capsuleStock) ~= "table" then
++				data.capsuleStock = {}
++			end
++			data.capsuleStock[item.id] = (tonumber(data.capsuleStock[item.id]) or 0) + 1
++		end
++		local known = require(ReplicatedStorage.TravelerShop.ShopData).ById[item.id]
++		local capsuleId = Capsules.legacy[item.id]
++		text = `+1 {if known then known.name else Capsules.byId[capsuleId].name}!`
++		if RobuxShopService.OnCapsule then
++			local ok, problem = pcall(RobuxShopService.OnCapsule, player, data, item.id, purchaseId)
++			if not ok then
++				warn(`[RobuxShop] merchant not told: {problem}`) -- the capsule is already delivered
++			end
+ 		end
+-		data.capsuleStock[item.id] = (tonumber(data.capsuleStock[item.id]) or 0) + 1
+-		text = `+1 {require(ReplicatedStorage.TravelerShop.ShopData).ById[item.id].name}!`
+ 	else
+ 		-- The Store hides the pack once `starter` is set and refuses to sell it again. If a second one is
+ 		-- still paid for (two prompts open at once), it is delivered: nobody pays for nothing.
