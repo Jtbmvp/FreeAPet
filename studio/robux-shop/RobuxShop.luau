@@ -78,19 +78,19 @@ RobuxShop.starter = {
 -- Capsules sold by the Traveler's Shop and the four merchants: saved id (Combat.Capsules `storage`) -> product.
 -- One capsule per purchase. The last six are sold by the merchants only.
 RobuxShop.capsules = {
-	QuickCapsule = { robux = 15, productId = 3750349102 },
-	TimerCapsule = { robux = 25, productId = 3750349104 },
-	LastChanceCapsule = { robux = 25, productId = 3750349106 },
-	LeafCapsule = { robux = 49, productId = 3750349110 },
-	SandCapsule = { robux = 49, productId = 3750349115 },
-	FrostCapsule = { robux = 49, productId = 3750349120 },
-	RoyalCapsule = { robux = 49, productId = 3750349122 },
-	PetCapsule = { robux = 5, productId = 3750997507 }, -- Basic
-	EnergyCapsule = { robux = 25, productId = 3750997784 },
-	UltraCapsule = { robux = 29, productId = 3750997795 },
-	ComboCapsule = { robux = 35, productId = 3750997801 },
-	CriticalCapsule = { robux = 39, productId = 3750997811 },
-	MasterCapsule = { robux = 199, productId = 3750997821 },
+	QuickCapsule = { robux = 4, productId = 3750349102 },
+	TimerCapsule = { robux = 5, productId = 3750349104 },
+	LastChanceCapsule = { robux = 5, productId = 3750349106 },
+	LeafCapsule = { robux = 15, productId = 3750349110 },
+	SandCapsule = { robux = 15, productId = 3750349115 },
+	FrostCapsule = { robux = 15, productId = 3750349120 },
+	RoyalCapsule = { robux = 15, productId = 3750349122 },
+	PetCapsule = { robux = 3, productId = 3750997507 }, -- Basic
+	EnergyCapsule = { robux = 5, productId = 3750997784 },
+	UltraCapsule = { robux = 7, productId = 3750997795 },
+	ComboCapsule = { robux = 7, productId = 3750997801 },
+	CriticalCapsule = { robux = 9, productId = 3750997811 },
+	MasterCapsule = { robux = 35, productId = 3750997821 },
 } :: { [string]: { robux: number, productId: number } }
 
 local potionById: { [string]: Potion } = {}

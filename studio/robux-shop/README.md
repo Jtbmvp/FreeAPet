@@ -32,8 +32,8 @@ The four passes are **off sale**: put them on sale when the game with this code 
 | 2x Catch | 3750349079 | 3750349083 | 3750349089 |
 | 2x XP | 3750349091 | 3750349094 | 3750349096 |
 
-Starter Pack 3750349099 (99). Capsules: Quick 3750349102 (15), Timer 3750349104 (25), Last Chance 3750349106 (25),
-Nature 3750349110, Desert 3750349115, Frost 3750349120, Royal 3750349122 (49 each).
+Starter Pack 3750349099 (99). Capsules: Quick 3750349102 (4), Timer 3750349104 (5), Last Chance 3750349106 (5),
+Nature 3750349110, Desert 3750349115, Frost 3750349120, Royal 3750349122 (15 each).
 
 Pictures: `assets/shop-icons/` are not uploaded, by the owner's choice (2026-12-23). While `icon` is `""` in RobuxShop, the icon pack's picture is used.
 
@@ -74,8 +74,8 @@ already in the game; everything pauses when the card is out of view and stays st
 
 `merchants.patch` = the seven scripts it touches. Next to BUY there is a second button with the Robux price (R, or R2).
 
-- Existing products reused: Quick 15, Time 25, Last Chance 25, Forest / Desert / Frozen Tundra / Royal 49.
-- New products: Basic 5, Energy 25, Ultra 29, Combo 35, Critical 39, Master 199. Prices are a proposal, not yet confirmed by the owner.
+- Existing products reused: Quick 4, Time 5, Last Chance 5, Forest / Desert / Frozen Tundra / Royal 15 (also the prices of the Traveler's Shop).
+- New products: Basic 3, Energy 5, Ultra 7, Combo 7, Critical 9, Master 35. All 13 prices approved by the owner on 2026-12-24 (`merchants.patch` still shows the first ones).
 - Same shelf rules as Cash: only what is in stock now, and a purchase takes one from that player's stock.
 - The capsule comes with the receipt (`RobuxShopService`), once per PurchaseId. The merchants have no quest locks, so while
   they are on a paid biome capsule is delivered at once.
