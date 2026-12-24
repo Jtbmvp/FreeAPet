@@ -77,3 +77,9 @@ Para repor o comportamento antigo, basta pôr os dois `PORTAL_MATCHMAKING` a `tr
 - A batalha entre dois jogadores reais (dois clientes) só foi testada contra o bot; falta testar com 2 contas no jogo publicado.
 - As trocas voluntárias de pet ainda não foram testadas no Studio (só as trocas por KO, pelo código).
 - Nada é recompensado (XP, dinheiro): se quiserem recompensas, é uma decisão de jogo nova, a registar no DECISIONS.md.
+
+## Tournament timetable (2026-12-24)
+
+`tournament-timetable.patch` = the two edits in the place: tournaments are on, one every two hours (even hours UTC), and the board over the
+portal counts to sign-up, which opens 15 minutes before. Eight real players or it is cancelled. Checked with the rules on a simulated clock;
+not played, and not seen on the board yet. Players get it with the next publish.
